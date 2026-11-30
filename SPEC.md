@@ -65,19 +65,29 @@ parallel split, not the default.
 - OpenCode enforces this with experimental.subagent_depth: 1 plus a
   subagent: * deny in every role agent.
 
-## 7. Cache economics
+## 7. Context reuse and cache economics
 
-Spawning pays a cold prefix: system prompt, tool catalog and orientation.
-Every later turn in the same lane reuses that prefix and usually reads it from
-cache. A fresh child per task pays the cold prefix again.
+A reused lane is the same child session, so its accumulated conversation and
+tool history stay with it. Sending a delta brief continues that context instead
+of rebuilding it. The point is to reduce full-price input tokens and
+re-orientation: a fresh child per task pays the system prompt, tool catalog and
+orientation again, while a reused lane sends the cached portion of that prefix
+as `cache.read` instead of fresh input.
+
+- Cache warmth depends on the model and provider; the dashboard's hit rate
+  shows what actually happened. The delta brief and new tool output are fresh
+  input.
+- Keep one model per lane: a model change invalidates the cache.
+- New tool output is always full price; reuse saves the prefix, not the work.
+- A lane whose context is stale or wrong should be reset; cache savings are not
+  a reason to keep bad context.
 
 Cache hit rate in this dashboard:
 
     cache.read / (cache.read + input)
 
 Zero means no cached prompt tokens; 100% means every prompt token was a cache
-read. New tool output is always full price; a lane saves re-orientation and the
-fixed prefix, not the work itself.
+read.
 
 ## 8. Inventory
 
