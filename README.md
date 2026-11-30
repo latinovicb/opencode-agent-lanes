@@ -41,6 +41,28 @@ sessions the routed session has.
 7. One model per lane; the role's model binding stays fixed.
 8. Spawning pays a cold prefix; reuse pays only the delta.
 
+### Context reuse and token savings
+
+A lane is a **session**, not a label. Reusing it means continuing the same child
+session with a delta brief, so its accumulated conversation and tool history
+stay in place. On the next task, the cached portion of that history is reported
+as `cache.read` rather than fresh input.
+
+That is the token saving:
+
+- a **fresh child per task** pays the system prompt, tool catalog and
+  orientation again at full price;
+- a **reused lane** pays the repeated prefix at the cache-read rate when the
+  cache is warm, plus the new delta brief and new tool output at full price;
+- keeping one model per lane matters because switching models invalidates the
+  cache;
+- the dashboard shows the result as a cache hit rate,
+  `cache.read / (cache.read + input)`.
+
+This reduces full-price input and re-orientation, not the work itself. New tool
+output is always full price, and a lane whose context is stale or wrong should
+be reset rather than kept for the sake of a cache number.
+
 ### Reference cast and model bindings (predefined)
 
 These are the role names and model bindings shipped in this repository's
