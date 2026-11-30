@@ -1,0 +1,14 @@
+{
+	"$schema": "https://opencode.ai/config.json",
+	"model": "opencode-go/deepseek-v4.1-flash",
+	"default_agent": "orchestrator",
+	"experimental": {
+		"subagent_depth": 1
+	},
+	"permissions": [{ "action": "subagent", "resource": "*", "effect": "deny" }],
+	"agents": {
+		"build": { "model": "opencode-go/deepseek-v4.1-flash#max" },
+		"general": { "hidden": true },
+		"explore": { "hidden": true }
+	}
+}
