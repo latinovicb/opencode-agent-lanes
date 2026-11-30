@@ -1,0 +1,266 @@
+#!/usr/bin/env bash
+# Check that the deployed OpenCode lane setup is the one in this repo. Read-only.
+#
+#   ./setup/opencode/verify-config.sh           # links, config, agents and model variants
+#   ./setup/opencode/verify-config.sh --smoke   # also spawn one verifier child and check it
+set -euo pipefail
+
+setup=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+config_home=${OPENCODE_CONFIG_HOME:-"$HOME/.config/opencode"}
+smoke=0
+
+usage() {
+    sed -n '2,/^set -euo pipefail$/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
+}
+
+fail() {
+    printf 'FAIL: %s\n' "$*" >&2
+    exit 1
+}
+
+pass() {
+    printf 'PASS: %s\n' "$*"
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --smoke) smoke=1; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) usage >&2; fail "unknown argument: $1" ;;
+    esac
+done
+
+command -v opencode >/dev/null 2>&1 || fail "opencode is not on PATH"
+command -v python3 >/dev/null 2>&1 || fail "python3 is not on PATH"
+
+workdir=$(mktemp -d)
+trap 'rm -rf -- "${workdir:-}"' EXIT
+
+check_link() {
+    local source=$1 target=$2 resolved_source resolved_target
+    [ -L "$target" ] || fail "$target is not a symlink"
+    resolved_source=$(readlink -f -- "$source")
+    resolved_target=$(readlink -f -- "$target" || true)
+    [ -n "$resolved_target" ] && [ "$resolved_target" = "$resolved_source" ] \
+        || fail "$target does not point to $source"
+}
+
+check_link "$setup/AGENTS.md" "$config_home/AGENTS.md"
+check_link "$setup/opencode.jsonc" "$config_home/opencode.jsonc"
+for agent_file in "$setup"/agents/*.md; do
+    check_link "$agent_file" "$config_home/agents/$(basename "$agent_file")"
+done
+pass "repo files are linked into $config_home"
+
+opencode debug config >"$workdir/config.json" 2>"$workdir/config.err" \
+    || { cat -- "$workdir/config.err" >&2; fail "opencode debug config failed"; }
+python3 - "$workdir/config.json" "$setup/opencode.jsonc" "$config_home/opencode.json" <<'PY'
+import json, pathlib, sys
+
+documents = json.load(open(sys.argv[1]))
+want = pathlib.Path(sys.argv[2]).resolve()
+doc = next(
+    (
+        d for d in documents
+        if d.get("type") == "document"
+        and d.get("path")
+        and pathlib.Path(d["path"]).resolve() == want
+    ),
+    None,
+)
+if doc is None:
+    sys.exit("the repo opencode.jsonc is not loaded by opencode")
+info = doc.get("info", {})
+if info.get("$schema") != "https://opencode.ai/config.json":
+    sys.exit("config $schema is missing or wrong")
+model = info.get("model")
+if isinstance(model, dict):
+    model = f"{model.get('providerID')}/{model.get('model')}"
+if model != "opencode-go/deepseek-v4.1-flash":
+    sys.exit(f"root model is {info.get('model')!r}, expected deepseek-v4.1-flash")
+if info.get("default_agent") != "orchestrator":
+    sys.exit(f"default_agent is {info.get('default_agent')!r}, expected orchestrator")
+if info.get("experimental", {}).get("subagent_depth") != 1:
+    sys.exit("experimental.subagent_depth must be 1")
+rule = {"action": "subagent", "resource": "*", "effect": "deny"}
+if rule not in info.get("permissions", []):
+    sys.exit("global subagent deny rule is missing")
+agents = info.get("agents", {})
+for builtin in ("general", "explore"):
+    if agents.get(builtin, {}).get("hidden") is not True:
+        sys.exit(f"built-in {builtin} is not hidden")
+build_model = agents.get("build", {}).get("model")
+if isinstance(build_model, dict):
+    build_model = f"{build_model.get('providerID')}/{build_model.get('model')}#{build_model.get('variant')}"
+if build_model != "opencode-go/deepseek-v4.1-flash#max":
+    sys.exit(f"built-in build model is {build_model!r}, expected deepseek-v4.1-flash#max")
+local_config = pathlib.Path(sys.argv[3]).resolve()
+if local_config.is_file() and not any(
+    d.get("type") == "document"
+    and d.get("path")
+    and pathlib.Path(d["path"]).resolve() == local_config
+    for d in documents
+):
+    sys.exit(f"the machine-local config {local_config} is not loaded")
+print("PASS: config documents load with the lane defaults")
+PY
+
+opencode debug agents >"$workdir/agents.json" 2>"$workdir/agents.err" \
+    || { cat -- "$workdir/agents.err" >&2; fail "opencode debug agents failed"; }
+python3 - "$workdir/agents.json" <<'PY'
+import json, sys
+
+agents = {a["id"]: a for a in json.load(open(sys.argv[1]))}
+roles = {
+    "orchestrator": ("primary", "opencode-go/deepseek-v4.1-flash"),
+    "planner": ("subagent", "opencode-go/glm-5.3"),
+    "verifier": ("subagent", "opencode-go/glm-5.3"),
+    "researcher": ("subagent", "opencode-go/deepseek-v4.1-flash"),
+    "test-runner": ("subagent", "opencode-go/deepseek-v4.1-flash"),
+    "asset-renderer": ("subagent", "opencode-go/deepseek-v4.1-flash"),
+    "app-operator": ("subagent", "opencode-go/deepseek-v4.1-flash"),
+    "implementer": ("subagent", "opencode-go/deepseek-v4.1-flash"),
+}
+for name, (mode, model) in roles.items():
+    agent = agents.get(name)
+    if agent is None:
+        sys.exit(f"role agent {name} is not registered")
+    if agent.get("mode") != mode:
+        sys.exit(f"{name} mode is {agent.get('mode')!r}, expected {mode!r}")
+    bound = agent.get("model")
+    if not isinstance(bound, dict):
+        sys.exit(f"{name} model is not resolved by OpenCode: {bound!r}")
+    if f"{bound.get('providerID')}/{bound.get('id')}" != model:
+        sys.exit(f"{name} model is {bound!r}, expected {model!r}")
+    if bound.get("variant") != "max":
+        sys.exit(f"{name} model variant is {bound.get('variant')!r}, expected max")
+built = agents.get("build", {}).get("model", {})
+if built.get("variant") != "max":
+    sys.exit("the built-in build agent does not use the max variant")
+
+def has(agent, action, resource, effect):
+    return any(
+        r.get("action") == action and r.get("resource") == resource and r.get("effect") == effect
+        for r in agent.get("permissions", [])
+    )
+
+read_only = ("planner", "verifier", "researcher", "test-runner")
+for name in roles:
+    if name == "orchestrator":
+        continue
+    if not has(agents[name], "subagent", "*", "deny"):
+        sys.exit(f"{name} does not deny subagent spawning")
+for name in read_only:
+    if not has(agents[name], "edit", "*", "deny"):
+        sys.exit(f"{name} is not read-only")
+for name in roles:
+    if name == "orchestrator":
+        continue
+    if not has(agents["orchestrator"], "subagent", name, "allow"):
+        sys.exit(f"orchestrator cannot spawn {name}")
+for name in ("general", "explore"):
+    if agents.get(name, {}).get("hidden") is not True:
+        sys.exit(f"built-in {name} is not hidden after composition")
+print("PASS: all role agents are registered with modes, models, max effort and depth cap")
+PY
+
+opencode api get /api/model >"$workdir/models.json" 2>"$workdir/models.err" \
+    || { cat -- "$workdir/models.err" >&2; fail "opencode api get /api/model failed"; }
+python3 - "$workdir/models.json" <<'PY'
+import json, sys
+
+models = json.load(open(sys.argv[1]))["data"]
+for model_id in ("deepseek-v4.1-flash", "glm-5.3"):
+    model = next(
+        (
+            m for m in models
+            if m.get("providerID") == "opencode-go" and m.get("id") == model_id
+        ),
+        None,
+    )
+    if model is None:
+        sys.exit(f"model opencode-go/{model_id} is not available")
+    if not any(v.get("id") == "max" for v in model.get("variants", [])):
+        sys.exit(f"opencode-go/{model_id} has no max variant")
+print("PASS: both role models are available with the max variant")
+PY
+
+rune_data=${RUNE_DATA_HOME:-"${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode"}
+if [ -f "$rune_data/opencode.sqlite" ]; then
+    rune_snapshot="$workdir/rune-snapshot"
+    mkdir -p "$rune_snapshot"
+    cp -f "$rune_data"/opencode.sqlite* "$rune_snapshot/" 2>/dev/null || true
+    if [ ! -f "$rune_snapshot/opencode.sqlite" ]; then
+        printf 'INFO: Rune database could not be snapshotted; close Rune and re-run\n'
+    else
+    python3 - "$rune_snapshot/opencode.sqlite" "$setup/rune-settings.json" <<'PY'
+import json, sqlite3, sys
+
+try:
+    connection = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True, timeout=10)
+    row = connection.execute(
+        "SELECT value FROM state WHERE name = ? AND key = ?",
+        ("opencode.global.dat", "settings.v3"),
+    ).fetchone()
+except sqlite3.DatabaseError as error:
+    print(f"INFO: Rune settings unreadable ({error}); close Rune and re-run")
+    sys.exit(0)
+if row is None:
+    sys.exit("Rune settings.v3 is missing from the database")
+settings = json.loads(row[0])
+updates = json.loads(open(sys.argv[2]).read())
+sidebar_updates = updates.pop("sidebar_view", None)
+
+def check(target, wanted, path=""):
+    for key, value in wanted.items():
+        name = f"{path}.{key}" if path else key
+        if isinstance(value, dict):
+            if not isinstance(target.get(key), dict):
+                sys.exit(f"Rune setting {name} is missing")
+            check(target[key], value, name)
+        elif target.get(key) != value:
+            sys.exit(f"Rune setting {name} is {target.get(key)!r}, expected {value!r}")
+
+check(settings, updates)
+if sidebar_updates is not None:
+    view_row = connection.execute(
+        "SELECT value FROM state WHERE name = ? AND key = ?",
+        ("opencode.global.dat", "sidebar.view"),
+    ).fetchone()
+    if view_row is None:
+        sys.exit("Rune sidebar.view is missing; close Rune and re-run install.sh")
+    check(json.loads(view_row[0]), sidebar_updates)
+print("PASS: Rune lane layout and subagent sidebar are applied")
+PY
+    fi
+fi
+
+if [ "$smoke" -eq 1 ]; then
+    started_at=$(date +%s%3N)
+    opencode run --agent orchestrator \
+        "Use the verifier subagent to confirm that 2+2=4. Report only its verdict." \
+        >/dev/null 2>"$workdir/smoke.err" \
+        || { cat -- "$workdir/smoke.err" >&2; fail "smoke run failed"; }
+    opencode api get /api/session >"$workdir/sessions.json" 2>/dev/null \
+        || fail "opencode api get /api/session failed"
+    python3 - "$workdir/sessions.json" "$started_at" <<'PY'
+import json, sys
+
+started_at = int(sys.argv[2])
+sessions = json.load(open(sys.argv[1]))["data"]
+fresh = lambda s: (s.get("time") or {}).get("created", 0) >= started_at
+child = next(
+    (
+        s for s in sessions
+        if s.get("agent") == "verifier" and s.get("parentID") and fresh(s)
+    ),
+    None,
+)
+if child is None:
+    sys.exit("the smoke run did not create a fresh verifier child session")
+model = child.get("model") or {}
+if model.get("providerID") != "opencode-go" or model.get("id") != "glm-5.3" or model.get("variant") != "max":
+    sys.exit(f"verifier child used {model!r}, expected opencode-go/glm-5.3#max")
+print("PASS: the orchestrator spawned a fresh verifier child on glm-5.3#max")
+PY
+fi

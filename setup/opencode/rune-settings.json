@@ -1,0 +1,20 @@
+{
+  "general": {
+    "sidebarOrganize": "customize",
+    "tabGroups": true
+  },
+  "appearance": {
+    "tabLayout": "vertical",
+    "navigation": "tabs",
+    "tabGrouping": "project"
+  },
+  "sidebar_view": {
+    "grouping": "project",
+    "ordering": "manual",
+    "show": {
+      "recent": true,
+      "subagents": true,
+      "serverLabels": true
+    }
+  }
+}
