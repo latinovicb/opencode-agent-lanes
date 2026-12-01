@@ -2,8 +2,9 @@
 
 ## 0.2.0 - 2026-12-01
 
-- Add **Lane models** tab and `/lane-models` command with provider, model and
-  effort selects for each direct child lane.
+- Add **Lane models** tab and `/lane-models` command: pick a lane, then
+  choose its provider, model and effort. Undo discards pending selections or
+  restores the previous/role-default model.
 - Apply through `POST /api/session/<lane>/model`; the change starts on the
   lane's next model call and resets its prompt cache.
 - Bump plugin contract to 1.12 for `ui.select`.

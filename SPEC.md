@@ -104,8 +104,9 @@ read.
 
 - **Lanes** tab / /lanes: lane count, parent cache hit, per-lane cache hit,
   and the lane list. Clicking a lane copies its sessionID.
-- **Lane models** tab / /lane-models: provider, model and effort selects for
-  each direct child lane. Apply sends only the lane's session model switch.
+- **Lane models** tab / /lane-models: pick a direct child lane, then choose
+  provider, model and effort. Apply sends only the lane's session model switch.
+  Undo discards pending selections, or restores the previous/role-default model.
 - **Lane spec** tab / /lane-spec: this contract.
 - Side effects: no spawn, prompt, interrupt or delete; no config or file
   writes. The only write is `POST /api/session/<lane>/model`.
@@ -120,3 +121,6 @@ read.
   role's agent file or change the defaults for future lanes.
 - One model at a time per lane. A switch is not a context reset; reset the lane
   separately when its context is stale or wrong.
+- Undo first discards unapplied changes. With no pending changes it switches
+  back to the model recorded before the last Apply, or to the role's configured
+  default when no history exists.
