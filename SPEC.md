@@ -103,10 +103,12 @@ read.
 ## 9. Dashboard
 
 - **Lanes** tab / /lanes: lane count, parent cache hit, per-lane cache hit,
-  and the lane list. Clicking a lane copies its sessionID.
-- **Lane models** tab / /lane-models: pick a direct child lane, then choose
-  provider, model and effort. Apply sends only the lane's session model switch.
-  Undo discards pending selections, or restores the previous/role-default model.
+  and the lane list. Each lane has a stable color dot. Clicking a lane copies
+  its sessionID.
+- **Lane models** tab / /lane-models: colored lane chips, then provider, model
+  and effort. Each lane keeps a stable per-role color. Apply sends only the
+  lane's session model switch. Undo discards pending selections, or restores
+  the previous/role-default model.
 - **Lane spec** tab / /lane-spec: this contract.
 - Side effects: no spawn, prompt, interrupt or delete; no config or file
   writes. The only write is `POST /api/session/<lane>/model`.
