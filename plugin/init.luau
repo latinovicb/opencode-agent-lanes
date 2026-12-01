@@ -76,6 +76,8 @@ return plugin.defineWindow(function(ctx)
 	local drafts: { [string]: any } = {}
 	local errors: { [string]: string } = {}
 	local busy: { [string]: boolean } = {}
+	local selected_lane: { [string]: string } = {}
+	local history: { [string]: any } = {}
 
 	Sessions.Changed:Connect(function()
 		changed:Fire()
@@ -112,8 +114,8 @@ return plugin.defineWindow(function(ctx)
 
 	ctx:AddCommand({
 		id = "models",
-		title = "Lanes: Choose provider, model and effort",
-		description = "Change a lane's provider, model and effort",
+		title = "Lanes: Change a lane's provider, model and effort",
+		description = "Pick a lane, then change its provider, model and effort",
 		keywords = "lanes models provider effort variant",
 		section = "session",
 		slash = { name = "lane-models" },
@@ -196,7 +198,7 @@ return plugin.defineWindow(function(ctx)
 					end
 				end
 
-				return ui.col({ w = "full", pad = 16, gap = 10, fill = "bg-base" }, {
+				return ui.col({ w = "full", h = "full", scrollY = true, pad = 16, gap = 10, fill = "bg-base" }, {
 					ui.row({ w = "full", gap = 24 }, {
 						ui.col({ grow = 1, gap = 3 }, {
 							ui.text("Lanes", { size = 11, color = "text-weak" }),
@@ -241,7 +243,7 @@ return plugin.defineWindow(function(ctx)
 	ctx:AddPanel({
 		id = "models",
 		title = "Lane models",
-		description = "Provider, model and effort for each lane",
+		description = "Pick a lane and change its provider, model and effort",
 		icon = "window-analytics",
 		order = 38,
 		render = function(view, props)
@@ -249,6 +251,7 @@ return plugin.defineWindow(function(ctx)
 			local version = string.format("%s:%s", sid, tostring(changed:Version()))
 			local sessions = Server:Resource("/api/session", version)
 			local catalog = Server:Resource("/api/model", version)
+			local agents = Server:Resource("/api/agent", version)
 
 			return view:Memo("lane-models", version, function()
 				if sid == "" then
@@ -301,9 +304,35 @@ return plugin.defineWindow(function(ctx)
 					end)
 				end
 
+				local agent_defaults = {}
+				if agents.json then
+					for _, agent in agents.json.data or {} do
+						if agent.id and agent.model then
+							agent_defaults[agent.id] = agent.model
+						end
+					end
+				end
+
 				local writable = Server:CanWrite()
-				local cards = {}
-				for _, lane in lanes do
+				local selected = selected_lane[sid]
+				local lane = nil
+				for _, item in lanes do
+					if item.id == selected then
+						lane = item
+					end
+				end
+				if not lane and #lanes > 0 then
+					lane = lanes[1]
+					selected_lane[sid] = lane.id
+				end
+				local lane_options = {}
+				for _, item in lanes do
+					local role = tostring(item.agent or "?")
+					local title = tostring(item.title or item.id)
+					table.insert(lane_options, { value = item.id, label = role .. " · " .. title })
+				end
+				local rows = nil
+				if lane then
 					local actual = actual_model_key(lane.model)
 					local draft = drafts[lane.id]
 					if not draft or (not draft.dirty and draft.actual ~= actual) then
@@ -371,7 +400,27 @@ return plugin.defineWindow(function(ctx)
 					local editable = writable and not lane_busy
 					local role = tostring(lane.agent or "?")
 					local title = tostring(lane.title or lane.id)
-					local rows = {
+					local role_default = agent_defaults[role]
+					local undo_target = history[lane.id] or role_default
+					local undo_available = draft.dirty or (undo_target ~= nil and actual_model_key(undo_target) ~= actual)
+					rows = {
+						ui.settingsRow({
+							id = lane.id .. "-lane",
+							title = "Lane",
+							description = "Choose the lane to change.",
+						}, ui.select({
+							value = lane.id,
+							placeholder = "Lane",
+							options = lane_options,
+							disabled = not writable or lane_busy,
+							w = 220,
+							onChange = view:Handler(function(event)
+								if event.value then
+									selected_lane[sid] = event.value
+									changed:Fire()
+								end
+							end),
+						})),
 						ui.settingsRow({
 							id = lane.id .. "-provider",
 							title = "Provider",
@@ -456,6 +505,11 @@ return plugin.defineWindow(function(ctx)
 								busy[lane.id] = true
 								errors[lane.id] = nil
 								changed:Fire()
+								local previous = if lane.model then {
+									providerID = lane.model.providerID,
+									id = lane.model.id,
+									variant = lane.model.variant,
+								} else nil
 								local body = {
 									model = {
 										id = draft.model,
@@ -470,6 +524,11 @@ return plugin.defineWindow(function(ctx)
 								end)
 								busy[lane.id] = nil
 								if ok and response and response.ok then
+									if previous and actual_model_key(previous) ~= actual_model_key({ providerID = draft.provider, id = draft.model, variant = draft.variant }) then
+										history[lane.id] = previous
+									else
+										history[lane.id] = nil
+									end
 									drafts[lane.id] = nil
 									Server:Invalidate("/api/session")
 									Toast:Success("Lane model updated", role .. " · " .. model_ref(body.model))
@@ -488,20 +547,75 @@ return plugin.defineWindow(function(ctx)
 								changed:Fire()
 							end),
 						}),
+						ui.button({
+							text = "Undo",
+							disabled = not editable or not undo_available,
+							onPress = view:Handler(function()
+								errors[lane.id] = nil
+								if draft.dirty then
+									local current = lane.model or {}
+									draft.provider = tostring(current.providerID or "")
+									draft.model = tostring(current.id or "")
+									draft.variant = tostring(current.variant or "")
+									draft.dirty = false
+									changed:Fire()
+									return
+								end
+								local target = history[lane.id] or role_default
+								if not target then
+									return
+								end
+								busy[lane.id] = true
+								changed:Fire()
+								local body = {
+									model = {
+										id = tostring(target.id or ""),
+										providerID = tostring(target.providerID or ""),
+									},
+								}
+								local variant = tostring(target.variant or "")
+								if variant ~= "" then
+									body.model.variant = variant
+								end
+								local ok, response = pcall(function()
+									return Server:RequestAsync("POST", "/api/session/" .. lane.id .. "/model", body)
+								end)
+								busy[lane.id] = nil
+								if ok and response and response.ok then
+									history[lane.id] = nil
+									drafts[lane.id] = nil
+									Server:Invalidate("/api/session")
+									Toast:Success("Lane model restored", role .. " · " .. model_ref(target))
+								else
+									local message
+									if not ok then
+										message = tostring(response)
+									elseif response then
+										message = response.error or ("HTTP " .. tostring(response.status))
+									else
+										message = "No response"
+									end
+									errors[lane.id] = message
+									Toast:Error("Lane model undo failed", message)
+								end
+								changed:Fire()
+							end),
+						}),
+						ui.spacer(),
 						ui.text("Current: " .. model_ref(lane.model), {
 							size = 11,
 							color = "text-weak",
 						}),
 					}))
 
-					table.insert(cards, ui.settingsList({
+					rows = ui.settingsList({
 						title = role .. " · " .. title,
-					}, rows))
+					}, rows)
 				end
 
 				local children = {
 					ui.text("Lane models", { size = 14, color = "text-strong" }),
-					ui.text("Changes apply from the lane's next model call and reset its prompt cache.", {
+					ui.text("Pick a lane, then choose provider, model and effort. Changes apply from the lane's next model call and reset its prompt cache.", {
 						size = 11,
 						color = "text-weak",
 						py = 2,
@@ -514,18 +628,16 @@ return plugin.defineWindow(function(ctx)
 						py = 2,
 					}))
 				end
-				if #lanes == 0 then
+				if lane and rows then
+					table.insert(children, rows)
+				else
 					table.insert(children, ui.text("No lanes for this session.", {
 						size = 13,
 						color = "text-weak",
 						py = 8,
 					}))
-				else
-					for _, card in cards do
-						table.insert(children, card)
-					end
 				end
-				return ui.col({ w = "full", pad = 16, gap = 10, fill = "bg-base" }, children)
+				return ui.col({ w = "full", h = "full", scrollY = true, pad = 16, gap = 10, fill = "bg-base" }, children)
 			end)
 		end,
 	})
@@ -546,7 +658,7 @@ return plugin.defineWindow(function(ctx)
 			for _, line in ROLES do
 				table.insert(lines, ui.text("• " .. line, { size = 12, color = "text-weak", py = 2 }))
 			end
-			return ui.col({ w = "full", pad = 16, gap = 8, fill = "bg-base" }, {
+			return ui.col({ w = "full", h = "full", scrollY = true, pad = 16, gap = 8, fill = "bg-base" }, {
 				ui.text("Reusable context per lane", { size = 14, color = "text-strong" }),
 				ui.text("Shipped as SPEC.md with this plugin.", { size = 11, color = "text-faint" }),
 				table.unpack(lines),

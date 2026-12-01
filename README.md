@@ -9,7 +9,8 @@ The plugin shows:
 - the parent's **cache hit rate** and each lane's cache hit rate,
 - every direct child lane's **role** (`agent`), **model** and title,
 - the shipped **lane contract** and **reference role cast**,
-- a **Lane models** tab with provider, model and effort selectors per lane.
+- a **Lane models** tab with a lane picker and provider, model and effort
+  selectors.
 
 Clicking a lane copies its `sessionID`; the Lane models tab can switch that
 lane's provider/model/effort.
@@ -20,7 +21,8 @@ It reads the local OpenCode server:
 
 - `GET /api/session` for the routed session and its direct child lanes;
 - `GET /api/model` for the provider/model catalog and each model's effort
-  variants.
+  variants;
+- `GET /api/agent` for each role's configured default model, used by Undo.
 
 When you press **Apply** in the Lane models tab it sends one request:
 
@@ -145,8 +147,8 @@ Linux follows XDG; macOS uses
 ## Use
 
 - `/lanes` or **Lanes**: the live dashboard for the routed session.
-- `/lane-models` or **Lane models**: provider, model and effort selectors for
-  each direct child lane.
+- `/lane-models` or **Lane models**: pick a direct child lane, then choose its
+  provider, model and effort.
 - `/lane-spec` or **Lane spec**: the predefined contract and reference role
   defaults.
 
@@ -154,10 +156,14 @@ Changing a lane's model applies from its next model call and resets its prompt
 cache; the lane keeps its accumulated context. The role defaults in the
 reference setup are not changed.
 
+**Undo** first discards unapplied selections. With no pending changes it
+restores the model used before the last Apply, or the role's configured default
+when the panel has no history.
+
 ## Data and safety
 
-- Reads `GET /api/session` and `GET /api/model` from the local OpenCode
-  server.
+- Reads `GET /api/session`, `GET /api/model` and `GET /api/agent` from the
+  local OpenCode server.
 - Writes only `POST /api/session/<lane>/model` when you press Apply.
 - Cache hit rate: `cache.read / (input + cache.read)` from each session's
   aggregate token totals; shown as `—` when no tokens are recorded.
