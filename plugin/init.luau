@@ -66,6 +66,30 @@ local function actual_model_key(model: any): string
 	return tostring(m.providerID or "") .. "\t" .. tostring(m.id or "") .. "\t" .. tostring(m.variant or "")
 end
 
+local LANE_COLORS = {
+	planner = "#4F8EF7",
+	verifier = "#9A6CE0",
+	researcher = "#2FA8A8",
+	implementer = "#38B26B",
+	["test-runner"] = "#E2A33A",
+	["asset-renderer"] = "#D95C5C",
+	["app-operator"] = "#E07B39",
+}
+
+local FALLBACK_COLORS = { "#4F8EF7", "#9A6CE0", "#2FA8A8", "#38B26B", "#E2A33A", "#D95C5C", "#E07B39" }
+
+local function lane_color(agent: string): string
+	local fixed = LANE_COLORS[agent]
+	if fixed then
+		return fixed
+	end
+	local sum = 0
+	for i = 1, #agent do
+		sum = (sum + string.byte(agent, i)) % 100000
+	end
+	return FALLBACK_COLORS[(sum % #FALLBACK_COLORS) + 1]
+end
+
 return plugin.defineWindow(function(ctx)
 	local Sessions = ctx:GetService("Sessions")
 	local Server = ctx:GetService("Server")
@@ -192,6 +216,12 @@ return plugin.defineWindow(function(ctx)
 								System:CopyText(lane.id)
 							end),
 						}, {
+							ui.box({
+								w = 8,
+								h = 8,
+								radius = 4,
+								fill = ui.hex(lane_color(tostring(lane.agent or ""))),
+							}),
 							ui.text(title, { size = 13, color = "text-strong" }),
 							ui.text(detail, { size = 11, color = "text-weak" }),
 						}))
@@ -325,12 +355,6 @@ return plugin.defineWindow(function(ctx)
 					lane = lanes[1]
 					selected_lane[sid] = lane.id
 				end
-				local lane_options = {}
-				for _, item in lanes do
-					local role = tostring(item.agent or "?")
-					local title = tostring(item.title or item.id)
-					table.insert(lane_options, { value = item.id, label = role .. " · " .. title })
-				end
 				local rows = nil
 				if lane then
 					local actual = actual_model_key(lane.model)
@@ -403,24 +427,39 @@ return plugin.defineWindow(function(ctx)
 					local role_default = agent_defaults[role]
 					local undo_target = history[lane.id] or role_default
 					local undo_available = draft.dirty or (undo_target ~= nil and actual_model_key(undo_target) ~= actual)
+					local lane_chips = {}
+					for _, item in lanes do
+						local item_role = tostring(item.agent or "?")
+						local item_color = lane_color(item_role)
+						local is_selected = item.id == lane.id
+						table.insert(lane_chips, ui.box({
+							key = item.id,
+							role = "button",
+							label = item_role .. " · " .. tostring(item.title or item.id),
+							selected = is_selected,
+							fill = ui.hex(item_color .. (if is_selected then "2E" else "14")),
+							border = ui.hex(item_color),
+							borderWidth = if is_selected then 2 else 1,
+							radius = 999,
+							px = 8,
+							py = 4,
+							onPress = view:Handler(function()
+								selected_lane[sid] = item.id
+								changed:Fire()
+							end),
+						}, {
+							ui.box({ w = 8, h = 8, radius = 4, fill = ui.hex(item_color) }),
+							ui.text(item_role, { size = 11, color = "text-strong" }),
+						}))
+					end
+
 					rows = {
 						ui.settingsRow({
-							id = lane.id .. "-lane",
+							id = "lane-picker",
 							title = "Lane",
 							description = "Choose the lane to change.",
-						}, ui.select({
-							value = lane.id,
-							placeholder = "Lane",
-							options = lane_options,
-							disabled = not writable or lane_busy,
-							w = 220,
-							onChange = view:Handler(function(event)
-								if event.value then
-									selected_lane[sid] = event.value
-									changed:Fire()
-								end
-							end),
-						})),
+						}, nil),
+						ui.row({ w = "full", wrap = true, gap = 6, py = 4 }, lane_chips),
 						ui.settingsRow({
 							id = lane.id .. "-provider",
 							title = "Provider",

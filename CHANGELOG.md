@@ -5,6 +5,7 @@
 - Add **Lane models** tab and `/lane-models` command: pick a lane, then
   choose its provider, model and effort. Undo discards pending selections or
   restores the previous/role-default model.
+- Color-code lane chips and Lanes rows with a stable per-role color.
 - Apply through `POST /api/session/<lane>/model`; the change starts on the
   lane's next model call and resets its prompt cache.
 - Bump plugin contract to 1.12 for `ui.select`.

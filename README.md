@@ -9,7 +9,7 @@ The plugin shows:
 - the parent's **cache hit rate** and each lane's cache hit rate,
 - every direct child lane's **role** (`agent`), **model** and title,
 - the shipped **lane contract** and **reference role cast**,
-- a **Lane models** tab with a lane picker and provider, model and effort
+- a **Lane models** tab with colored lane chips and provider, model and effort
   selectors.
 
 Clicking a lane copies its `sessionID`; the Lane models tab can switch that
@@ -147,8 +147,8 @@ Linux follows XDG; macOS uses
 ## Use
 
 - `/lanes` or **Lanes**: the live dashboard for the routed session.
-- `/lane-models` or **Lane models**: pick a direct child lane, then choose its
-  provider, model and effort.
+- `/lane-models` or **Lane models**: pick a direct child lane (each lane keeps
+  a stable color), then choose its provider, model and effort.
 - `/lane-spec` or **Lane spec**: the predefined contract and reference role
   defaults.
 
