@@ -1,4 +1,4 @@
-# Agent Lanes
+# OpenCode Agent Lanes
 
 A read-only OpenCode (Rune) side-panel plugin for **role lanes**. A lane is a
 role's long-lived child session (`parentID` = the routed session), not a task.
@@ -103,13 +103,13 @@ Rune plugins are folders; there is no npm package or plugin registry.
 
 From a clone:
 
-    git clone https://github.com/latinovicb/agent-lanes.git
-    cd agent-lanes
+    git clone https://github.com/latinovicb/opencode-agent-lanes.git
+    cd opencode-agent-lanes
     ./install.sh
 
 That links `plugin/` to
-`~/.local/share/rune-opencode/plugins/agent-lanes` (or the XDG data
-directory). Restart Rune and approve **Agent Lanes** under
+`~/.local/share/rune-opencode/plugins/opencode-agent-lanes` (or the XDG data
+directory). Restart Rune and approve **OpenCode Agent Lanes** under
 **Settings → Extensions → Plugins**. The first run asks, and any changed plugin
 file asks again.
 
@@ -120,11 +120,11 @@ trust hash.
 To install a copy instead:
 
     mkdir -p ~/.local/share/rune-opencode/plugins
-    cp -r plugin ~/.local/share/rune-opencode/plugins/agent-lanes
+    cp -r plugin ~/.local/share/rune-opencode/plugins/opencode-agent-lanes
 
 For a one-off run:
 
-    opencode-rune --plugin-dir /path/to/agent-lanes/plugin
+    opencode-rune --plugin-dir /path/to/opencode-agent-lanes/plugin
 
 Linux follows XDG; macOS uses
 `~/Library/Application Support/rune-opencode`; Windows uses

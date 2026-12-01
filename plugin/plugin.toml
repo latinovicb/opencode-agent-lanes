@@ -1,8 +1,8 @@
-id = "agent-lanes"
-name = "Agent Lanes"
+id = "opencode-agent-lanes"
+name = "OpenCode Agent Lanes"
 version = "0.1.0"
 contract = "1.0"
 description = "Lane count, per-lane cache hit rates and the reusable-context lane contract for the routed parent session"
 authors = ["Borivoje Latinovic"]
 license = "MIT"
-homepage = "https://github.com/latinovicb/agent-lanes"
+homepage = "https://github.com/latinovicb/opencode-agent-lanes"

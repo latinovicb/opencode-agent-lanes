@@ -1,6 +1,6 @@
 # Reusable-context lane setup
 
-This is the lane setup shipped with the Agent Lanes plugin. It is
+This is the lane setup shipped with the OpenCode Agent Lanes plugin. It is
 self-contained: the dashboard, the contract and the catalog below travel
 together with the plugin.
 
