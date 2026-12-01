@@ -33,6 +33,6 @@ in `~/.config/opencode/opencode.json` are a separate document.
 ## Rune layout
 
 Close Rune before applying the SQLite settings, then reopen it and approve
-**Agent Lanes** under Settings → Extensions → Plugins:
+**OpenCode Agent Lanes** under Settings → Extensions → Plugins:
 
     python3 ./opencode/apply-rune-settings.py

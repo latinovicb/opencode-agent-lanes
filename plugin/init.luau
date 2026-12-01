@@ -1,5 +1,5 @@
 --!strict
--- Agent Lanes: the routed parent's subagent lanes, their cache hit rates,
+-- OpenCode Agent Lanes: the routed parent's subagent lanes, their cache hit rates,
 -- and the reusable-context contract. Read-only: clicking a lane copies its
 -- sessionID; nothing is spawned, prompted, interrupted or deleted.
 

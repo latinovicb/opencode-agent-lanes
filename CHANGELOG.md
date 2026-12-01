@@ -2,7 +2,7 @@
 
 ## 0.1.0 - 2026-11-30
 
-- Initial **Agent Lanes** (`agent-lanes`) Rune plugin.
+- Initial **OpenCode Agent Lanes** (`opencode-agent-lanes`) Rune plugin.
 - Lanes tab: parent lane count, parent and per-lane cache hit rate, lane list,
   click-to-copy session IDs.
 - Lane spec tab and `/lane-spec` command with the reusable-context contract.
