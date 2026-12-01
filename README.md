@@ -1,26 +1,36 @@
 # OpenCode Agent Lanes
 
-A read-only OpenCode (Rune) side-panel plugin for **role lanes**. A lane is a
-role's long-lived child session (`parentID` = the routed session), not a task.
+An OpenCode (Rune) side-panel plugin for **role lanes**. A lane is a role's
+long-lived child session (`parentID` = the routed session), not a task.
 
 The plugin shows:
 
 - the routed parent's **lane count**,
 - the parent's **cache hit rate** and each lane's cache hit rate,
 - every direct child lane's **role** (`agent`), **model** and title,
-- the shipped **lane contract** and **reference role cast** in a second tab.
+- the shipped **lane contract** and **reference role cast**,
+- a **Lane models** tab with provider, model and effort selectors per lane.
 
-Clicking a lane copies its `sessionID` so it can be reused with a delta brief.
+Clicking a lane copies its `sessionID`; the Lane models tab can switch that
+lane's provider/model/effort.
 
-## What "read-only" means
+## What it reads and writes
 
-"Read-only" describes what the plugin does, not which roles you may use. It
-only reads `GET /api/session` from the local OpenCode server and copies text
-to the clipboard. It does **not** spawn, prompt, interrupt or delete sessions,
-write config or files, run shell commands, or make external network requests.
+It reads the local OpenCode server:
 
-It also does not install or edit the reference setup described below. The
-`setup/opencode` files are a separate, optional reference.
+- `GET /api/session` for the routed session and its direct child lanes;
+- `GET /api/model` for the provider/model catalog and each model's effort
+  variants.
+
+When you press **Apply** in the Lane models tab it sends one request:
+
+- `POST /api/session/<lane>/model` with the chosen provider, model and
+  variant.
+
+That is the only write. It does **not** spawn, prompt, interrupt or delete
+sessions, write config or files, run shell commands, or make external network
+requests. It also does not install or edit the reference setup; the
+`setup/opencode` files are separate and optional.
 
 ## What is predefined
 
@@ -38,7 +48,7 @@ sessions the routed session has.
 5. Reset only when its context is stale or wrong, its model is wrong, or the
    user asks.
 6. Lanes cannot spawn lanes; name the need in the reply for the parent.
-7. One model per lane; the role's model binding stays fixed.
+7. A lane runs one model at a time; switching applies from the next call and resets its cache.
 8. Spawning pays a cold prefix; reuse pays only the delta.
 
 ### Context reuse and token savings
@@ -54,8 +64,7 @@ That is the token saving:
   orientation again at full price;
 - a **reused lane** pays the repeated prefix at the cache-read rate when the
   cache is warm, plus the new delta brief and new tool output at full price;
-- keeping one model per lane matters because switching models invalidates the
-  cache;
+- the cache is tied to the model, so switching the model invalidates it;
 - the dashboard shows the result as a cache hit rate,
   `cache.read / (cache.read + input)`.
 
@@ -65,8 +74,10 @@ be reset rather than kept for the sake of a cache number.
 
 ### Reference cast and model bindings (predefined)
 
-These are the role names and model bindings shipped in this repository's
-reference setup. The provider is `opencode-go`; all use the `#max` variant.
+These are the default role names and model bindings shipped in this
+repository's reference setup. The provider is `opencode-go`; all use the
+`#max` variant. They are defaults, not a cage: the Lane models tab can switch a
+live lane without editing these files.
 
 | Role | Model | Purpose |
 |---|---|---|
@@ -99,7 +110,8 @@ The Rune plugin does not install these. Copy or symlink them yourself; see
 
 ## Install
 
-Rune plugins are folders; there is no npm package or plugin registry.
+Rune plugins are folders; there is no npm package or plugin registry. This
+build targets Rune plugin contract `1.12` (for `ui.select`).
 
 From a clone:
 
@@ -133,19 +145,25 @@ Linux follows XDG; macOS uses
 ## Use
 
 - `/lanes` or **Lanes**: the live dashboard for the routed session.
-- `/lane-spec` or **Lane spec**: the predefined contract and reference cast.
+- `/lane-models` or **Lane models**: provider, model and effort selectors for
+  each direct child lane.
+- `/lane-spec` or **Lane spec**: the predefined contract and reference role
+  defaults.
 
-The plugin reads the routed session only. Open another tab to inspect that
-session's lanes.
+Changing a lane's model applies from its next model call and resets its prompt
+cache; the lane keeps its accumulated context. The role defaults in the
+reference setup are not changed.
 
 ## Data and safety
 
-- Data source: `GET /api/session` on the local OpenCode server.
+- Reads `GET /api/session` and `GET /api/model` from the local OpenCode
+  server.
+- Writes only `POST /api/session/<lane>/model` when you press Apply.
 - Cache hit rate: `cache.read / (input + cache.read)` from each session's
   aggregate token totals; shown as `—` when no tokens are recorded.
 - Clipboard use is limited to clicking a lane (copies its `sessionID`).
-- No file writes, shell commands, or network access beyond the local server.
-- Requires Rune plugin contract `1.0`.
+- No file or config writes, no shell commands, no external network access.
+- Requires Rune plugin contract `1.12`.
 
 ## Repository layout
 
