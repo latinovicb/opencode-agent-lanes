@@ -102,9 +102,10 @@ allow-list is the only way to start a child. Stick to the configured roles.
   delta: goal, exact paths, constraints, deliverable format, and what changed
   since its last task. Open with "New task — prior context may not apply."
   Never re-send shared context the lane already holds.
-- **One model per lane.** A model change invalidates the lane's cache; never
-  send a lane work that needs a different model. Do not override a role's
-  configured model.
+- **One model at a time per lane.** A model change invalidates the lane's
+  cache. The user may switch a live lane in the Lane models tab; that is a
+  session-scoped switch and applies from the next call. Do not override a
+  role's configured model otherwise.
 - **Route by affinity.** Send each task to the lane whose accumulated context
   already covers it.
 - **Expect modest savings, not magic.** New tool output (file reads, test
@@ -150,8 +151,9 @@ current run.
 - Workers return conclusions with paths and line refs, not logs.
 - Start a wave as one task per lane together in one message; do not serialize
   independent lanes.
-- Do not pass a provider, model or effort override for a role: its binding is
-  in the agent file and applies automatically.
+- Do not pass a provider, model or effort override for a role unless the user
+  asks for a per-lane switch: its binding is in the agent file and applies
+  automatically.
 - Keep ownership: verify and synthesize here. Never hand off the whole task or
   the final answer. Never let two lanes write the same files.
 

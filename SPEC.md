@@ -10,6 +10,8 @@ together with the plugin.
 - There is **one lane per role**.
 - A lane is created on its first real task, never pre-warmed.
 - The lane keeps its accumulated context for the whole parent session.
+- A lane runs one model at a time. The Lane models tab can switch it; the
+  switch applies from the next model call and resets the prompt cache.
 
 ## 2. Roles
 
@@ -43,7 +45,8 @@ parallel split, not the default.
   deliverable, verification, and what changed since its last task.
 - Open the brief with: **"New task — prior context may not apply."**
 - Never re-send context the lane already holds.
-- Keep one model per lane. A model change invalidates its cache.
+- Keep one model at a time per lane. A switch is allowed, but it applies from
+  the lane's next call and invalidates its cache.
 - Route by affinity: send the task to the lane whose context covers it.
 - A wave of independent tasks is one task per existing lane in one message.
 
@@ -77,7 +80,7 @@ as `cache.read` instead of fresh input.
 - Cache warmth depends on the model and provider; the dashboard's hit rate
   shows what actually happened. The delta brief and new tool output are fresh
   input.
-- Keep one model per lane: a model change invalidates the cache.
+- A model switch invalidates the cache; use the Lane models tab deliberately.
 - New tool output is always full price; reuse saves the prefix, not the work.
 - A lane whose context is stale or wrong should be reset; cache savings are not
   a reason to keep bad context.
@@ -101,5 +104,19 @@ read.
 
 - **Lanes** tab / /lanes: lane count, parent cache hit, per-lane cache hit,
   and the lane list. Clicking a lane copies its sessionID.
+- **Lane models** tab / /lane-models: provider, model and effort selects for
+  each direct child lane. Apply sends only the lane's session model switch.
 - **Lane spec** tab / /lane-spec: this contract.
-- Read-only: no spawn, prompt, interrupt or delete.
+- Side effects: no spawn, prompt, interrupt or delete; no config or file
+  writes. The only write is `POST /api/session/<lane>/model`.
+
+## 10. Per-lane model selection
+
+- Options come from `GET /api/model`: provider id, model id and the model's
+  variant/effort ids.
+- Apply uses `POST /api/session/<lane>/model`; the lane keeps its accumulated
+  context, but its prompt cache is invalidated because the model changed.
+- The change starts from the lane's next model call. It does not rewrite the
+  role's agent file or change the defaults for future lanes.
+- One model at a time per lane. A switch is not a context reset; reset the lane
+  separately when its context is stale or wrong.

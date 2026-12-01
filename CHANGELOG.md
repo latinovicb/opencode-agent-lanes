@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 - 2026-12-01
+
+- Add **Lane models** tab and `/lane-models` command with provider, model and
+  effort selects for each direct child lane.
+- Apply through `POST /api/session/<lane>/model`; the change starts on the
+  lane's next model call and resets its prompt cache.
+- Bump plugin contract to 1.12 for `ui.select`.
+- Update the lane contract and docs: one model at a time; switching is allowed.
+- No spawn, prompt, interrupt, delete or config/file writes.
+
 ## 0.1.0 - 2026-11-30
 
 - Initial **OpenCode Agent Lanes** (`opencode-agent-lanes`) Rune plugin.

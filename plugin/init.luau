@@ -1,7 +1,8 @@
 --!strict
 -- OpenCode Agent Lanes: the routed parent's subagent lanes, their cache hit rates,
--- and the reusable-context contract. Read-only: clicking a lane copies its
--- sessionID; nothing is spawned, prompted, interrupted or deleted.
+-- the reusable-context contract, and per-lane provider/model/effort switching.
+-- It reads lanes and switches a lane's model through the local OpenCode API;
+-- nothing is spawned, prompted, interrupted or deleted.
 
 local plugin = require("@opencode/plugin")
 local ui = require("@opencode/ui")
@@ -13,7 +14,7 @@ local CONTRACT = {
 	"Never close or delete a lane to tidy up or free a slot.",
 	"Reset only when its context is stale or wrong, its model is wrong, or the user asks.",
 	"Lanes cannot spawn lanes; name the need in the reply for the parent.",
-	"One model per lane; the role's model binding stays fixed.",
+	"A lane runs one model at a time; switching it applies from the next call and resets its cache.",
 	"Spawning pays a cold prefix; reuse pays only the delta.",
 }
 
@@ -48,12 +49,33 @@ local function rate_label(rate: number?): string
 	return string.format("%.1f%%", rate)
 end
 
+local function model_ref(model: any): string
+	if not model then
+		return "?"
+	end
+	local id = tostring(model.id or "?")
+	local variant = tostring(model.variant or "")
+	if #variant > 0 then
+		return id .. "#" .. variant
+	end
+	return id
+end
+
+local function actual_model_key(model: any): string
+	local m = model or {}
+	return tostring(m.providerID or "") .. "\t" .. tostring(m.id or "") .. "\t" .. tostring(m.variant or "")
+end
+
 return plugin.defineWindow(function(ctx)
 	local Sessions = ctx:GetService("Sessions")
 	local Server = ctx:GetService("Server")
 	local System = ctx:GetService("System")
 	local Layout = ctx:GetService("Layout")
 	local changed = ctx:CreateSignal()
+	local Toast = ctx:GetService("Toast")
+	local drafts: { [string]: any } = {}
+	local errors: { [string]: string } = {}
+	local busy: { [string]: boolean } = {}
 
 	Sessions.Changed:Connect(function()
 		changed:Fire()
@@ -85,6 +107,19 @@ return plugin.defineWindow(function(ctx)
 		requiresSession = true,
 		run = function()
 			Layout:TogglePanel("spec", { transition = "default" })
+		end,
+	})
+
+	ctx:AddCommand({
+		id = "models",
+		title = "Lanes: Choose provider, model and effort",
+		description = "Change a lane's provider, model and effort",
+		keywords = "lanes models provider effort variant",
+		section = "session",
+		slash = { name = "lane-models" },
+		requiresSession = true,
+		run = function()
+			Layout:TogglePanel("models", { transition = "default" })
 		end,
 	})
 
@@ -135,7 +170,7 @@ return plugin.defineWindow(function(ctx)
 						local detail = string.format(
 							"%s · %s · cache %s",
 							tostring(lane.agent or "?"),
-							tostring(model.id or "?"),
+							model_ref(lane.model),
 							rate_label(cache_rate(lane.tokens))
 						)
 						table.insert(rows, ui.row({
@@ -184,12 +219,313 @@ return plugin.defineWindow(function(ctx)
 							}),
 						}),
 					}),
-					ui.text("Click a lane to copy its sessionID; reuse it with a delta brief.", {
-						size = 11,
-						color = "text-weak",
+					ui.row({ w = "full", gap = 8, align = "center" }, {
+						ui.text("Click a lane to copy its sessionID.", {
+							size = 11,
+							color = "text-weak",
+						}),
+						ui.spacer(),
+						ui.button({
+							text = "Lane models",
+							onPress = view:Handler(function()
+								Layout:TogglePanel("models", { transition = "default" })
+							end),
+						}),
 					}),
 					table.unpack(rows),
 				})
+			end)
+		end,
+	})
+
+	ctx:AddPanel({
+		id = "models",
+		title = "Lane models",
+		description = "Provider, model and effort for each lane",
+		icon = "window-analytics",
+		order = 38,
+		render = function(view, props)
+			local sid = props.sessionId
+			local version = string.format("%s:%s", sid, tostring(changed:Version()))
+			local sessions = Server:Resource("/api/session", version)
+			local catalog = Server:Resource("/api/model", version)
+
+			return view:Memo("lane-models", version, function()
+				if sid == "" then
+					return ui.text("Open a session to configure its lanes.", { size = 13, color = "text-weak", py = 12 })
+				end
+				if not sessions.json then
+					return ui.text("Loading lanes…", { size = 13, color = "text-weak", py = 12 })
+				end
+				if not catalog.json then
+					return ui.text("Loading model catalog…", { size = 13, color = "text-weak", py = 12 })
+				end
+
+				local data = sessions.json.data or {}
+				local lanes = {}
+				for _, item in data do
+					if item.parentID == sid then
+						table.insert(lanes, item)
+					end
+				end
+				table.sort(lanes, function(a, b)
+					local at = if a.time and a.time.updated then a.time.updated else 0
+					local bt = if b.time and b.time.updated then b.time.updated else 0
+					return at > bt
+				end)
+
+				local providers = {}
+				local by_provider = {}
+				local models_by_key = {}
+				for _, m in catalog.json.data or {} do
+					local capabilities = m.capabilities or {}
+					if m.enabled ~= false and capabilities.tools == true then
+						local provider = tostring(m.providerID or "")
+						local model = tostring(m.id or "")
+						if provider ~= "" and model ~= "" then
+							if not by_provider[provider] then
+								by_provider[provider] = {}
+								table.insert(providers, provider)
+							end
+							table.insert(by_provider[provider], m)
+							models_by_key[provider .. "\t" .. model] = m
+						end
+					end
+				end
+				table.sort(providers)
+				for _, list in pairs(by_provider) do
+					table.sort(list, function(a, b)
+						local an = string.lower(tostring(a.name or a.id or ""))
+						local bn = string.lower(tostring(b.name or b.id or ""))
+						return an < bn
+					end)
+				end
+
+				local writable = Server:CanWrite()
+				local cards = {}
+				for _, lane in lanes do
+					local actual = actual_model_key(lane.model)
+					local draft = drafts[lane.id]
+					if not draft or (not draft.dirty and draft.actual ~= actual) then
+						local current = lane.model or {}
+						draft = {
+							provider = tostring(current.providerID or ""),
+							model = tostring(current.id or ""),
+							variant = tostring(current.variant or ""),
+							actual = actual,
+							dirty = false,
+						}
+						drafts[lane.id] = draft
+					end
+
+					local provider = draft.provider
+					local model = draft.model
+					local variant = draft.variant
+					local provider_options = {}
+					local has_provider = false
+					for _, id in providers do
+						if id == provider then
+							has_provider = true
+						end
+						table.insert(provider_options, { value = id, label = id })
+					end
+					if provider ~= "" and not has_provider then
+						table.insert(provider_options, 1, { value = provider, label = provider .. " (current)" })
+					end
+
+					local model_list = by_provider[provider] or {}
+					local model_options = {}
+					local has_model = false
+					for _, m in model_list do
+						local id = tostring(m.id or "")
+						if id == model then
+							has_model = true
+						end
+						table.insert(model_options, {
+							value = id,
+							label = string.format("%s (%s)", tostring(m.name or id), id),
+						})
+					end
+					if model ~= "" and not has_model then
+						table.insert(model_options, 1, { value = model, label = model .. " (current)" })
+					end
+
+					local entry = models_by_key[provider .. "\t" .. model]
+					local variants = if entry and entry.variants then entry.variants else {}
+					local effort_options = { { value = "", label = "default" } }
+					local has_effort = variant == ""
+					for _, v in variants do
+						local id = tostring(v.id or "")
+						if id ~= "" then
+							if id == variant then
+								has_effort = true
+							end
+							table.insert(effort_options, { value = id, label = id })
+						end
+					end
+					if variant ~= "" and not has_effort then
+						table.insert(effort_options, 2, { value = variant, label = variant .. " (current)" })
+					end
+
+					local lane_busy = busy[lane.id] == true
+					local editable = writable and not lane_busy
+					local role = tostring(lane.agent or "?")
+					local title = tostring(lane.title or lane.id)
+					local rows = {
+						ui.settingsRow({
+							id = lane.id .. "-provider",
+							title = "Provider",
+							description = "Provider used by this lane.",
+						}, ui.select({
+							value = provider,
+							placeholder = "Provider",
+							options = provider_options,
+							disabled = not editable,
+							w = 190,
+							onChange = view:Handler(function(event)
+								local value = event.value
+								if not value or value == "" then
+									return
+								end
+								local next_models = by_provider[value] or {}
+								draft.provider = value
+								draft.model = if #next_models > 0 then tostring(next_models[1].id or "") else ""
+								draft.variant = ""
+								draft.dirty = true
+								changed:Fire()
+							end),
+						})),
+						ui.settingsRow({
+							id = lane.id .. "-model",
+							title = "Model",
+							description = "Model used by this lane.",
+						}, ui.select({
+							value = model,
+							placeholder = "Model",
+							options = model_options,
+							disabled = not editable or #model_options == 0,
+							w = 190,
+							onChange = view:Handler(function(event)
+								local value = event.value
+								if not value or value == "" then
+									return
+								end
+								draft.model = value
+								draft.variant = ""
+								draft.dirty = true
+								changed:Fire()
+							end),
+						})),
+						ui.settingsRow({
+							id = lane.id .. "-effort",
+							title = "Effort",
+							description = "Model variant or reasoning effort.",
+						}, ui.select({
+							value = variant,
+							placeholder = "Effort",
+							options = effort_options,
+							disabled = not editable or #effort_options <= 1,
+							w = 190,
+							onChange = view:Handler(function(event)
+								draft.variant = event.value or ""
+								draft.dirty = true
+								changed:Fire()
+							end),
+						})),
+					}
+
+					if errors[lane.id] then
+						table.insert(rows, ui.text("Update failed: " .. errors[lane.id], {
+							size = 11,
+							color = "text-weak",
+							py = 4,
+						}))
+					end
+
+					table.insert(rows, ui.row({
+						w = "full",
+						gap = 8,
+						align = "center",
+						py = 4,
+					}, {
+						ui.button({
+							text = if lane_busy then "Applying…" else "Apply",
+							disabled = not editable or not draft.dirty or draft.model == "",
+							loading = lane_busy,
+							onPress = view:Handler(function()
+								busy[lane.id] = true
+								errors[lane.id] = nil
+								changed:Fire()
+								local body = {
+									model = {
+										id = draft.model,
+										providerID = draft.provider,
+									},
+								}
+								if draft.variant ~= "" then
+									body.model.variant = draft.variant
+								end
+								local ok, response = pcall(function()
+									return Server:RequestAsync("POST", "/api/session/" .. lane.id .. "/model", body)
+								end)
+								busy[lane.id] = nil
+								if ok and response and response.ok then
+									drafts[lane.id] = nil
+									Server:Invalidate("/api/session")
+									Toast:Success("Lane model updated", role .. " · " .. model_ref(body.model))
+								else
+									local message
+									if not ok then
+										message = tostring(response)
+									elseif response then
+										message = response.error or ("HTTP " .. tostring(response.status))
+									else
+										message = "No response"
+									end
+									errors[lane.id] = message
+									Toast:Error("Lane model update failed", message)
+								end
+								changed:Fire()
+							end),
+						}),
+						ui.text("Current: " .. model_ref(lane.model), {
+							size = 11,
+							color = "text-weak",
+						}),
+					}))
+
+					table.insert(cards, ui.settingsList({
+						title = role .. " · " .. title,
+					}, rows))
+				end
+
+				local children = {
+					ui.text("Lane models", { size = 14, color = "text-strong" }),
+					ui.text("Changes apply from the lane's next model call and reset its prompt cache.", {
+						size = 11,
+						color = "text-weak",
+						py = 2,
+					}),
+				}
+				if not writable then
+					table.insert(children, ui.text("This server is read-only; model switching is disabled.", {
+						size = 11,
+						color = "text-weak",
+						py = 2,
+					}))
+				end
+				if #lanes == 0 then
+					table.insert(children, ui.text("No lanes for this session.", {
+						size = 13,
+						color = "text-weak",
+						py = 8,
+					}))
+				else
+					for _, card in cards do
+						table.insert(children, card)
+					end
+				end
+				return ui.col({ w = "full", pad = 16, gap = 10, fill = "bg-base" }, children)
 			end)
 		end,
 	})
@@ -205,7 +541,8 @@ return plugin.defineWindow(function(ctx)
 			for _, line in CONTRACT do
 				table.insert(lines, ui.text("• " .. line, { size = 12, color = "text-weak", py = 2 }))
 			end
-			table.insert(lines, ui.text("Reference cast", { size = 13, color = "text-strong", py = 6 }))
+			table.insert(lines, ui.text("Reference cast (role defaults)", { size = 13, color = "text-strong", py = 6 }))
+			table.insert(lines, ui.text("Switch a live lane in the Lane models tab.", { size = 11, color = "text-faint", pb = 4 }))
 			for _, line in ROLES do
 				table.insert(lines, ui.text("• " .. line, { size = 12, color = "text-weak", py = 2 }))
 			end
