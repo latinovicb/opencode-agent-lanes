@@ -77,7 +77,7 @@ allow-list is the only way to start a child. Stick to the configured roles.
 
 - **Cast lazily.** Start a lane on its first real task — never pre-warm
   capacity you may not use. Typical cast: one planner lane (glm-5.3), one
-  verifier lane (glm-5.3) and at most 2–3 executor lanes (researcher /
+  verifier lane (deepseek-v4.1-flash) and at most 2–3 executor lanes (researcher /
   implementer / test-runner), no more than the work needs. One-shot specialists
   (asset-renderer, app-operator) normally stay one-shots.
 - **Never more lanes than roles.** A lane is a role, not a task: keep at most
@@ -129,7 +129,7 @@ current run.
    `sessionID`.
 3. The work needs parallel LLM judgment, or would bloat this conversation.
 4. A specialist gives a better result: plan/design/review/risky decisions →
-   `planner`; post-change verification → `verifier` (glm-5.3); test triage →
+   `planner`; post-change verification → `verifier` (deepseek-v4.1-flash); test triage →
    `test-runner`; live app operations → `app-operator`; asset production →
    `asset-renderer`; focused code changes → `implementer`; focused research →
    `researcher`.
@@ -180,7 +180,7 @@ warranted, consult.
 ## Verification
 
 Verify finished work with the `verifier` role before reporting it done, for
-any change beyond a trivial edit. It runs on glm-5.3 with fresh eyes; the
+any change beyond a trivial edit. It runs on deepseek-v4.1-flash with fresh eyes; the
 point is independence, so brief the artifact, not the reasoning. If the
 `verifier` role is not available, fall back to an independent check with a
 fresh re-read of the changed files and exact command output, and say that the

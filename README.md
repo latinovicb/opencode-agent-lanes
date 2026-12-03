@@ -84,7 +84,7 @@ live lane without editing these files.
 | Role | Model | Purpose |
 |---|---|---|
 | `planner` | `glm-5.3#max` | plans, design/review/risky decisions; never executes |
-| `verifier` | `glm-5.3#max` | independent PASS/FAIL verification with evidence |
+| `verifier` | `deepseek-v4.1-flash#max` | independent PASS/FAIL verification with evidence |
 | `researcher` | `deepseek-v4.1-flash#max` | read-only investigation and evidence summaries |
 | `implementer` | `deepseek-v4.1-flash#max` | well-specified code changes and file transforms |
 | `test-runner` | `deepseek-v4.1-flash#max` | runs checks, triages failures, reports exit codes |
@@ -113,7 +113,8 @@ The Rune plugin does not install these. Copy or symlink them yourself; see
 ## Install
 
 Rune plugins are folders; there is no npm package or plugin registry. This
-build targets Rune plugin contract `1.12` (for `ui.select`).
+build targets Rune plugin contract `1.15` (Rune `0.0.0-dev-528` and newer,
+Psychoscript JS plugins).
 
 From a clone:
 
@@ -169,11 +170,11 @@ when the panel has no history.
   aggregate token totals; shown as `—` when no tokens are recorded.
 - Clipboard use is limited to clicking a lane (copies its `sessionID`).
 - No file or config writes, no shell commands, no external network access.
-- Requires Rune plugin contract `1.12`.
+- Requires Rune plugin contract `1.15` (Rune `0.0.0-dev-528`+).
 
 ## Repository layout
 
-- `plugin/` — the runtime Rune plugin (`plugin.toml` + `init.luau`).
+- `plugin/` — the runtime Rune plugin (`plugin.toml` + `init.js`).
 - `SPEC.md` — the long-form lane model, lifecycle and cache economics.
 - `setup/opencode/` — optional reference harness configuration.
 - `install.sh` — links `plugin/` into Rune's user plugin folder.
@@ -182,7 +183,7 @@ when the panel has no history.
 
 A Rune plugin is its folder. Publish this repository or a release archive and
 point users at the install steps above; there is no registry to submit to.
-Keep `plugin/` (`plugin.toml` + `*.luau`), `SPEC.md` and `README.md`
+Keep `plugin/` (`plugin.toml` + `*.js`), `SPEC.md` and `README.md`
 together.
 
 ## License
