@@ -114,7 +114,7 @@ agents = {a["id"]: a for a in json.load(open(sys.argv[1]))}
 roles = {
     "orchestrator": ("primary", "opencode-go/deepseek-v4.1-flash"),
     "planner": ("subagent", "opencode-go/glm-5.3"),
-    "verifier": ("subagent", "opencode-go/glm-5.3"),
+    "verifier": ("subagent", "opencode-go/deepseek-v4.1-flash"),
     "researcher": ("subagent", "opencode-go/deepseek-v4.1-flash"),
     "test-runner": ("subagent", "opencode-go/deepseek-v4.1-flash"),
     "asset-renderer": ("subagent", "opencode-go/deepseek-v4.1-flash"),
@@ -259,8 +259,8 @@ child = next(
 if child is None:
     sys.exit("the smoke run did not create a fresh verifier child session")
 model = child.get("model") or {}
-if model.get("providerID") != "opencode-go" or model.get("id") != "glm-5.3" or model.get("variant") != "max":
-    sys.exit(f"verifier child used {model!r}, expected opencode-go/glm-5.3#max")
-print("PASS: the orchestrator spawned a fresh verifier child on glm-5.3#max")
+if model.get("providerID") != "opencode-go" or model.get("id") != "deepseek-v4.1-flash" or model.get("variant") != "max":
+    sys.exit(f"verifier child used {model!r}, expected opencode-go/deepseek-v4.1-flash#max")
+print("PASS: the orchestrator spawned a fresh verifier child on deepseek-v4.1-flash#max")
 PY
 fi

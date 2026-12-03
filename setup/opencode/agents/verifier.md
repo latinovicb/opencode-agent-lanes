@@ -1,7 +1,7 @@
 ---
 description: Independent verification of finished work; returns PASS or FAIL with evidence, path:line findings and severity, and never edits files
 mode: subagent
-model: opencode-go/glm-5.3#max
+model: opencode-go/deepseek-v4.1-flash#max
 permissions:
   - action: subagent
     resource: "*"

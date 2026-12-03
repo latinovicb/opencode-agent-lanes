@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 - 2026-12-03
+
+- Port the runtime plugin from Rune's Luau host to the Psychoscript JS API
+  (contract 1.15, `entry = "init.js"`). Required for Rune `0.0.0-dev-528`+.
+  Same Lanes, Lane models and Lane spec tabs, the same commands and the same
+  read-only guarantee.
+
 ## 0.2.0 - 2026-12-01
 
 - Add **Lane models** tab and `/lane-models` command: pick a lane, then
