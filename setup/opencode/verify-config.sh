@@ -73,11 +73,14 @@ if doc is None:
 info = doc.get("info", {})
 if info.get("$schema") != "https://opencode.ai/config.json":
     sys.exit("config $schema is missing or wrong")
-model = info.get("model")
-if isinstance(model, dict):
-    model = f"{model.get('providerID')}/{model.get('model')}"
-if model != "opencode-go/deepseek-v4.1-flash":
-    sys.exit(f"root model is {info.get('model')!r}, expected deepseek-v4.1-flash")
+root_model = info.get("model")
+if isinstance(root_model, dict):
+    provider = root_model.get("providerID")
+    name = root_model.get("model")
+    variant = root_model.get("variant")
+    root_model = f"{provider}/{name}" + (f"#{variant}" if variant else "")
+if root_model != "opencode-go/deepseek-v4.1-flash#max":
+    sys.exit(f"root model is {info.get('model')!r}, expected deepseek-v4.1-flash#max")
 if info.get("default_agent") != "orchestrator":
     sys.exit(f"default_agent is {info.get('default_agent')!r}, expected orchestrator")
 if info.get("experimental", {}).get("subagent_depth") != 1:
