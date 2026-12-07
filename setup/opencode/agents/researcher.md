@@ -1,4 +1,5 @@
 ---
+name: researcher
 description: Explores code, docs, state and workspaces and returns concise evidence-backed summaries with file paths and line references
 mode: subagent
 model: opencode-go/deepseek-v4.1-flash#max

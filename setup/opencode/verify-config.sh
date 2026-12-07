@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Check that the deployed OpenCode lane setup is the one in this repo. Read-only.
+# Check that the deployed OpenCode lane setup matches this repo. Read-only.
 #
-#   ./setup/opencode/verify-config.sh           # links, config, agents and model variants
-#   ./setup/opencode/verify-config.sh --smoke   # also spawn one verifier child and check it
+# Deployment is copy-based: run install.sh after editing here. This script
+# fails if a deployed file is missing, still a symlink, or differs from source.
+#
+#   ./setup/opencode/verify-config.sh           # copies, config, agents, models
+#   ./setup/opencode/verify-config.sh --smoke   # also spawn one verifier child
 set -euo pipefail
 
 setup=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -36,25 +39,26 @@ command -v python3 >/dev/null 2>&1 || fail "python3 is not on PATH"
 workdir=$(mktemp -d)
 trap 'rm -rf -- "${workdir:-}"' EXIT
 
-check_link() {
-    local source=$1 target=$2 resolved_source resolved_target
-    [ -L "$target" ] || fail "$target is not a symlink"
-    resolved_source=$(readlink -f -- "$source")
-    resolved_target=$(readlink -f -- "$target" || true)
-    [ -n "$resolved_target" ] && [ "$resolved_target" = "$resolved_source" ] \
-        || fail "$target does not point to $source"
+check_copy() {
+    local source=$1 target=$2
+    [ -f "$target" ] || fail "$target is missing (run install.sh)"
+    if [ -L "$target" ]; then
+        fail "$target is still a symlink (run install.sh)"
+    fi
+    cmp -s -- "$source" "$target" || fail "$target differs from $source (run install.sh)"
 }
 
-check_link "$setup/AGENTS.md" "$config_home/AGENTS.md"
-check_link "$setup/opencode.jsonc" "$config_home/opencode.jsonc"
+check_copy "$setup/AGENTS.md" "$config_home/AGENTS.md"
+check_copy "$setup/opencode.jsonc" "$config_home/opencode.jsonc"
 for agent_file in "$setup"/agents/*.md; do
-    check_link "$agent_file" "$config_home/agents/$(basename "$agent_file")"
+    check_copy "$agent_file" "$config_home/agents/$(basename "$agent_file")"
 done
-pass "repo files are linked into $config_home"
+pass "repo files are copied into $config_home"
 
-opencode debug config >"$workdir/config.json" 2>"$workdir/config.err" \
-    || { cat -- "$workdir/config.err" >&2; fail "opencode debug config failed"; }
-python3 - "$workdir/config.json" "$setup/opencode.jsonc" "$config_home/opencode.json" <<'PY'
+check_config() {
+    opencode debug config >"$workdir/config.json" 2>"$workdir/config.err" \
+        || return 2
+    python3 - "$workdir/config.json" "$config_home/opencode.jsonc" "$config_home/opencode.json" <<'PY'
 import json, pathlib, sys
 
 documents = json.load(open(sys.argv[1]))
@@ -69,7 +73,7 @@ doc = next(
     None,
 )
 if doc is None:
-    sys.exit("the repo opencode.jsonc is not loaded by opencode")
+    sys.exit("the deployed opencode.jsonc is not loaded by opencode")
 info = doc.get("info", {})
 if info.get("$schema") != "https://opencode.ai/config.json":
     sys.exit("config $schema is missing or wrong")
@@ -83,6 +87,8 @@ if root_model != "opencode-go/deepseek-v4.1-flash#max":
     sys.exit(f"root model is {info.get('model')!r}, expected deepseek-v4.1-flash#max")
 if info.get("default_agent") != "orchestrator":
     sys.exit(f"default_agent is {info.get('default_agent')!r}, expected orchestrator")
+if info.get("update") != "notify":
+    sys.exit(f"update policy is {info.get('update')!r}, expected 'notify'")
 if info.get("experimental", {}).get("subagent_depth") != 1:
     sys.exit("experimental.subagent_depth must be 1")
 rule = {"action": "subagent", "resource": "*", "effect": "deny"}
@@ -107,36 +113,75 @@ if local_config.is_file() and not any(
     sys.exit(f"the machine-local config {local_config} is not loaded")
 print("PASS: config documents load with the lane defaults")
 PY
+}
+
+config_ok=0
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+    if check_config 2>"$workdir/config-check.err"; then
+        config_ok=1
+        break
+    fi
+    sleep 0.5
+done
+if [ "$config_ok" -ne 1 ]; then
+    if [ -s "$workdir/config.err" ]; then
+        cat -- "$workdir/config.err" >&2
+    fi
+    cat -- "$workdir/config-check.err" >&2
+    fail "the deployed opencode.jsonc did not reload within 5 s"
+fi
 
 opencode debug agents >"$workdir/agents.json" 2>"$workdir/agents.err" \
     || { cat -- "$workdir/agents.err" >&2; fail "opencode debug agents failed"; }
-python3 - "$workdir/agents.json" <<'PY'
-import json, sys
+python3 - "$workdir/agents.json" "$setup/agents" <<'PY'
+import json, pathlib, re, sys
 
 agents = {a["id"]: a for a in json.load(open(sys.argv[1]))}
-roles = {
-    "orchestrator": ("primary", "opencode-go/deepseek-v4.1-flash"),
-    "planner": ("subagent", "opencode-go/glm-5.3"),
-    "verifier": ("subagent", "opencode-go/deepseek-v4.1-flash"),
-    "researcher": ("subagent", "opencode-go/deepseek-v4.1-flash"),
-    "test-runner": ("subagent", "opencode-go/deepseek-v4.1-flash"),
-    "asset-renderer": ("subagent", "opencode-go/deepseek-v4.1-flash"),
-    "app-operator": ("subagent", "opencode-go/deepseek-v4.1-flash"),
-    "implementer": ("subagent", "opencode-go/deepseek-v4.1-flash"),
-}
-for name, (mode, model) in roles.items():
+agents_dir = pathlib.Path(sys.argv[2])
+expected = {}
+for path in sorted(agents_dir.glob("*.md")):
+    text = path.read_text(encoding="utf-8")
+    match = re.match(r"^---\s*\n(.*?)\n---\s*(\n|$)", text, re.S)
+    if not match:
+        sys.exit(f"{path.name}: missing frontmatter")
+    fields = {}
+    for line in match.group(1).splitlines():
+        if line and not line[0].isspace() and ":" in line:
+            key, value = line.split(":", 1)
+            fields[key.strip()] = value.strip()
+    name = fields.get("name")
+    if not name:
+        sys.exit(f"{path.name}: missing name:")
+    if name != path.stem:
+        sys.exit(f"{path.name}: name {name!r} does not match the filename")
+    if "/" in name:
+        sys.exit(f"{name}: agent id must not be nested")
+    if not fields.get("mode") or not fields.get("model"):
+        sys.exit(f"{path.name}: missing mode or model")
+    expected[name] = (fields["mode"], fields["model"])
+
+if len(expected) != 8:
+    sys.exit(f"expected 8 role agents, found {len(expected)}: {sorted(expected)}")
+
+def split_model(reference):
+    provider, rest = reference.split("/", 1)
+    model_id, _, variant = rest.partition("#")
+    return provider, model_id, variant
+
+for name, (mode, reference) in expected.items():
     agent = agents.get(name)
     if agent is None:
-        sys.exit(f"role agent {name} is not registered")
+        sys.exit(f"role agent {name} is not registered (run install.sh)")
     if agent.get("mode") != mode:
         sys.exit(f"{name} mode is {agent.get('mode')!r}, expected {mode!r}")
     bound = agent.get("model")
     if not isinstance(bound, dict):
         sys.exit(f"{name} model is not resolved by OpenCode: {bound!r}")
-    if f"{bound.get('providerID')}/{bound.get('id')}" != model:
-        sys.exit(f"{name} model is {bound!r}, expected {model!r}")
-    if bound.get("variant") != "max":
-        sys.exit(f"{name} model variant is {bound.get('variant')!r}, expected max")
+    provider, model_id, variant = split_model(reference)
+    if f"{bound.get('providerID')}/{bound.get('id')}" != f"{provider}/{model_id}":
+        sys.exit(f"{name} model is {bound!r}, expected {reference!r}")
+    if bound.get("variant") != variant:
+        sys.exit(f"{name} model variant is {bound.get('variant')!r}, expected {variant!r}")
 built = agents.get("build", {}).get("model", {})
 if built.get("variant") != "max":
     sys.exit("the built-in build agent does not use the max variant")
@@ -148,7 +193,7 @@ def has(agent, action, resource, effect):
     )
 
 read_only = ("planner", "verifier", "researcher", "test-runner")
-for name in roles:
+for name in expected:
     if name == "orchestrator":
         continue
     if not has(agents[name], "subagent", "*", "deny"):
@@ -156,7 +201,7 @@ for name in roles:
 for name in read_only:
     if not has(agents[name], "edit", "*", "deny"):
         sys.exit(f"{name} is not read-only")
-for name in roles:
+for name in expected:
     if name == "orchestrator":
         continue
     if not has(agents["orchestrator"], "subagent", name, "allow"):
@@ -164,7 +209,7 @@ for name in roles:
 for name in ("general", "explore"):
     if agents.get(name, {}).get("hidden") is not True:
         sys.exit(f"built-in {name} is not hidden after composition")
-print("PASS: all role agents are registered with modes, models, max effort and depth cap")
+print("PASS: all role agents are registered with explicit ids, modes, models, max effort and depth cap")
 PY
 
 opencode api get /api/model >"$workdir/models.json" 2>"$workdir/models.err" \
@@ -239,6 +284,7 @@ PY
 fi
 
 if [ "$smoke" -eq 1 ]; then
+    verifier_ref=$(awk -F': ' '/^model:/{print $2; exit}' "$setup/agents/verifier.md")
     started_at=$(date +%s%3N)
     opencode run --agent orchestrator \
         "Use the verifier subagent to confirm that 2+2=4. Report only its verdict." \
@@ -246,10 +292,12 @@ if [ "$smoke" -eq 1 ]; then
         || { cat -- "$workdir/smoke.err" >&2; fail "smoke run failed"; }
     opencode api get /api/session >"$workdir/sessions.json" 2>/dev/null \
         || fail "opencode api get /api/session failed"
-    python3 - "$workdir/sessions.json" "$started_at" <<'PY'
+    python3 - "$workdir/sessions.json" "$started_at" "$verifier_ref" <<'PY'
 import json, sys
 
 started_at = int(sys.argv[2])
+provider, rest = sys.argv[3].split("/", 1)
+model_id, _, variant = rest.partition("#")
 sessions = json.load(open(sys.argv[1]))["data"]
 fresh = lambda s: (s.get("time") or {}).get("created", 0) >= started_at
 child = next(
@@ -262,8 +310,8 @@ child = next(
 if child is None:
     sys.exit("the smoke run did not create a fresh verifier child session")
 model = child.get("model") or {}
-if model.get("providerID") != "opencode-go" or model.get("id") != "deepseek-v4.1-flash" or model.get("variant") != "max":
-    sys.exit(f"verifier child used {model!r}, expected opencode-go/deepseek-v4.1-flash#max")
-print("PASS: the orchestrator spawned a fresh verifier child on deepseek-v4.1-flash#max")
+if model.get("providerID") != provider or model.get("id") != model_id or model.get("variant") != variant:
+    sys.exit(f"verifier child used {model!r}, expected {sys.argv[3]}")
+print(f"PASS: the orchestrator spawned a fresh verifier child on {sys.argv[3]}")
 PY
 fi

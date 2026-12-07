@@ -1,4 +1,5 @@
 ---
+name: orchestrator
 description: Lane director; delegates by role and synthesizes child reports
 mode: primary
 model: opencode-go/deepseek-v4.1-flash#max

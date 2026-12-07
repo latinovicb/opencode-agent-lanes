@@ -1,4 +1,5 @@
 ---
+name: implementer
 description: Performs well-specified code changes, edits and file transforms in any language; expects exact paths, constraints and acceptance checks
 mode: subagent
 model: opencode-go/deepseek-v4.1-flash#max

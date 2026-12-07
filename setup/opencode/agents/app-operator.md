@@ -1,4 +1,5 @@
 ---
+name: app-operator
 description: Drives a live application or service through its control channel or MCP (DaVinci, Blender, Reaper sessions) - inspecting state, applying changes, saving, verifying, and reporting exact responses
 mode: subagent
 model: opencode-go/deepseek-v4.1-flash#max

@@ -1,4 +1,5 @@
 ---
+name: verifier
 description: Independent verification of finished work; returns PASS or FAIL with evidence, path:line findings and severity, and never edits files
 mode: subagent
 model: opencode-go/deepseek-v4.1-flash#max
