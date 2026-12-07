@@ -1,4 +1,5 @@
 ---
+name: test-runner
 description: Runs commands, test suites and verification procedures, triages failures, and reports exact outputs and exit codes
 mode: subagent
 model: opencode-go/deepseek-v4.1-flash#max

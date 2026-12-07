@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0 - 2026-12-07
+
+- Reference setup hardening: every role agent declares an explicit `name:` id,
+  so OpenCode no longer derives it from the file path (a moved or symlinked
+  file can no longer rename the role).
+- `setup/opencode/install.sh` deploys the policy, config and agents as copies
+  instead of symlinks; re-run it after editing the repo.
+- `opencode.jsonc` sets `"update": "notify"` so updates cannot change
+  discovery silently.
+- `setup/opencode/verify-config.sh` checks deployed copies (regular file +
+  `cmp`), derives roles/models from the frontmatter, and asserts the resolved
+  `opencode debug agents` set; `--smoke` still spawns a verifier child. It
+  retries the config reload, so `install.sh && verify-config.sh` is
+  deterministic.
+- The runtime plugin is unchanged (contract 1.15).
+
 ## 0.3.0 - 2026-12-03
 
 - Port the runtime plugin from Rune's Luau host to the Psychoscript JS API

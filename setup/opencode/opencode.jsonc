@@ -6,6 +6,7 @@
 		"variant": "max"
 	},
 	"default_agent": "orchestrator",
+	"update": "notify",
 	"experimental": {
 		"subagent_depth": 1
 	},

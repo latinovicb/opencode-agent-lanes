@@ -1,6 +1,6 @@
 id = "opencode-agent-lanes"
 name = "OpenCode Agent Lanes"
-version = "0.3.0"
+version = "0.4.0"
 contract = "1.15"
 entry = "init.js"
 description = "Lane dashboard, per-lane cache hit rates, provider/model/effort switching and the reusable-context lane contract for the routed parent session"

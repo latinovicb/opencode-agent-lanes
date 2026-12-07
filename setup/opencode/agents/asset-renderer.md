@@ -1,4 +1,5 @@
 ---
+name: asset-renderer
 description: Renders and iterates on image, video or audio assets from a spec, self-verifies output, and returns artifact paths plus a verification note
 mode: subagent
 model: opencode-go/deepseek-v4.1-flash#max
