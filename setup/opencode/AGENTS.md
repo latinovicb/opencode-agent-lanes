@@ -51,9 +51,7 @@ repository is new to the session.
    first choice; most "subagent work" is this rung.
 2. **A lane.** A long-lived continuable worker, used when the work needs LLM
    judgment in a separate context or would bloat this conversation.
-3. **A lean one-shot.** A fresh child for a rare, self-contained specialist
-   job; compact brief, no lane to reuse. Not for recurring or multi-step work.
-4. **Fork — not available.** OpenCode V2 has no fork tool. When a child truly
+3. **Fork — not available.** OpenCode V2 has no fork tool. When a child truly
    needs the parent's history, write a digest instead and give it to a lane.
 
 ## Lanes
@@ -78,8 +76,12 @@ allow-list is the only way to start a child. Stick to the configured roles.
 - **Cast lazily.** Start a lane on its first real task — never pre-warm
   capacity you may not use. Typical cast: one planner lane (glm-5.3), one
   verifier lane (deepseek-v4.1-flash) and at most 2–3 executor lanes (researcher /
-  implementer / test-runner), no more than the work needs. One-shot specialists
-  (asset-renderer, app-operator) normally stay one-shots.
+  implementer / test-runner), no more than the work needs. Specialists
+  (`asset-renderer`, `app-operator`) also get a lane on first use; never spawn
+  a fresh child for a single job.
+- **Never a fresh one-shot.** Every role's work, including a rare specialist
+  job, goes to that role's lane: create it on first use and keep it. A child
+  that is not a role's lane is a cold prefix and an extra session to track.
 - **Never more lanes than roles.** A lane is a role, not a task: keep at most
   one lane per role and never more lanes in total than there are configured
   roles, because a role's lane exists to accumulate its context.
@@ -180,8 +182,8 @@ warranted, consult.
 ## Verification
 
 Verify finished work with the `verifier` role before reporting it done, for
-any change beyond a trivial edit. It runs on deepseek-v4.1-flash with fresh eyes; the
-point is independence, so brief the artifact, not the reasoning. If the
+any change beyond a trivial edit. It runs on deepseek-v4.1-flash; the point is
+independence, so brief the artifact, not the reasoning. If the
 `verifier` role is not available, fall back to an independent check with a
 fresh re-read of the changed files and exact command output, and say that the
 verifier was unavailable. Do not silently skip verification.
@@ -194,8 +196,10 @@ verifier was unavailable. Do not silently skip verification.
 - On FAIL, fix through the owning lane, then re-verify in the same verifier
   lane (it keeps the item's context and cache warm). On PASS, report the
   verdict and its evidence with the result.
-- For a high-stakes final check, prefer a fresh verifier one-shot over the
-  warmed lane — independence beats cache when the cost of a miss is high.
+- Never spawn a second verifier lane or a fresh verifier one-shot: every check,
+  including the final high-stakes one, continues the single verifier lane. For
+  independence, brief that lane with only the artifact and acceptance criteria
+  and say that earlier verdicts do not apply.
 
 ## Lane orchestration mode
 
@@ -212,8 +216,8 @@ host command.
   continue the lane whose accumulated context fits. Spawn only when no lane
   fits, with `subagent` and a role id.
 - Keep the cast lazy and small: one planner, one verifier and at most 2–3
-  executor lanes (researcher / implementer / test-runner); one-shot specialists
-  (asset-renderer, app-operator) normally stay one-shots. Never spawn one lane
+  executor lanes (researcher / implementer / test-runner); specialists get
+  their role lane on first use too. Never spawn one lane
   per task, and never give two lanes work that writes the same files.
 - Briefs are self-contained: goal, exact paths, constraints, deliverable,
   verification. Follow-ups are deltas opened with "New task — prior context
@@ -231,6 +235,8 @@ host command.
   is authoritative; a cheap empty list beats a cold child.
 - A second lane for a role that already has one when the first could be
   continued: that discards exactly the context a lane exists to carry.
+- A fresh verifier one-shot or a second verifier lane: the one verifier lane
+  handles every check, the final high-stakes one included.
 - Deleting a lane session (or spawning a fresh same-role lane) because a task
   ended: keep the lane for the session; reset it only when stale or wrong, or
   when the user asks.
