@@ -97,7 +97,7 @@ This cast is a **reference example, not a whitelist**. The Lanes tab reads each
 session's actual `agent` and `model` fields, so custom role agents appear
 automatically. The Lane spec tab keeps showing the shipped catalog above.
 
-### Reference harness files (predefined, not installed)
+### Reference harness files
 
 `setup/opencode/` contains the applied OpenCode files:
 
@@ -105,10 +105,12 @@ automatically. The Lane spec tab keeps showing the shipped catalog above.
 - `opencode.jsonc` — orchestrator default, delegation depth 1, role allow-list.
 - `agents/*.md` — the orchestrator plus the seven roles in the table above.
 - `rune-settings.json` / `apply-rune-settings.py` — Rune tab and sidebar layout.
-- `verify-config.sh` — checks links, config, agents, model variants and layout.
+- `verify-config.sh` — checks deployed copies, config, agents, model variants
+  and layout.
 
-The Rune plugin does not install these. Copy or symlink them yourself; see
-[`setup/README.md`](setup/README.md).
+`./install.sh --setup` (or `--all`) copies these into `~/.config/opencode`.
+The verifier rejects symlinks; after editing any of these files, run the
+installer again. See [`setup/README.md`](setup/README.md).
 
 ## Install
 
@@ -120,17 +122,22 @@ From a clone:
 
     git clone https://github.com/latinovicb/opencode-agent-lanes.git
     cd opencode-agent-lanes
-    ./install.sh
+    ./install.sh --all
 
-That links `plugin/` to
-`~/.local/share/rune-opencode/plugins/opencode-agent-lanes` (or the XDG data
-directory). Restart Rune and approve **OpenCode Agent Lanes** under
+`--all` copies `setup/opencode/` into `~/.config/opencode` and links
+`plugin/` to `~/.local/share/rune-opencode/plugins/opencode-agent-lanes`
+(or the XDG data directory). Use `--setup` to deploy only the reference
+setup, or `--plugin` to link only the runtime plugin; at least one action is
+required. See `./install.sh --help`.
+
+Restart Rune and approve **OpenCode Agent Lanes** under
 **Settings → Extensions → Plugins**. The first run asks, and any changed plugin
 file asks again.
 
-The runtime plugin is the `plugin/` folder. `install.sh` links only that
+The runtime plugin is the `plugin/` folder. `--plugin` links only that
 folder, so README, `SPEC.md` and `setup/` changes do not invalidate Rune's
-trust hash.
+trust hash. `--setup` deploys copies, so re-run it after editing the reference
+files.
 
 To install a copy instead:
 
@@ -144,6 +151,12 @@ For a one-off run:
 Linux follows XDG; macOS uses
 `~/Library/Application Support/rune-opencode`; Windows uses
 `%APPDATA%\rune-opencode`.
+
+## Checks
+
+Run the same checks CI runs:
+
+    ./scripts/check.sh
 
 ## Use
 
@@ -177,7 +190,8 @@ when the panel has no history.
 - `plugin/` — the runtime Rune plugin (`plugin.toml` + `init.js`).
 - `SPEC.md` — the long-form lane model, lifecycle and cache economics.
 - `setup/opencode/` — optional reference harness configuration.
-- `install.sh` — links `plugin/` into Rune's user plugin folder.
+- `install.sh` — `--plugin`, `--setup` or `--all` entrypoint.
+- `scripts/check.sh` — local CI checks used by the workflow.
 
 ## Publishing
 

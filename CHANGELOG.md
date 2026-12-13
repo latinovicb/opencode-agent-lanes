@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1 - 2026-12-13
+
+- Unify the installer: `./install.sh --plugin`, `--setup` or `--all`; the
+  setup deployment is copy-based and the README now documents it correctly.
+- Add `scripts/check.sh` and a GitHub Actions workflow: JS syntax, bash and
+  shellcheck, manifest/config/agent validation, installer dry-run and
+  tag/archive tree equality.
+- No runtime plugin changes beyond the version.
+
 ## 0.4.0 - 2026-12-07
 
 - Reference setup hardening: every role agent declares an explicit `name:` id,

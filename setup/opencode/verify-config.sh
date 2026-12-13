@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Check that the deployed OpenCode lane setup matches this repo. Read-only.
 #
-# Deployment is copy-based: run install.sh after editing here. This script
+# Deployment is copy-based: run install.sh --setup after editing here. This script
 # fails if a deployed file is missing, still a symlink, or differs from source.
 #
 #   ./setup/opencode/verify-config.sh           # copies, config, agents, models
@@ -41,11 +41,11 @@ trap 'rm -rf -- "${workdir:-}"' EXIT
 
 check_copy() {
     local source=$1 target=$2
-    [ -f "$target" ] || fail "$target is missing (run install.sh)"
+    [ -f "$target" ] || fail "$target is missing (run install.sh --setup)"
     if [ -L "$target" ]; then
-        fail "$target is still a symlink (run install.sh)"
+        fail "$target is still a symlink (run install.sh --setup)"
     fi
-    cmp -s -- "$source" "$target" || fail "$target differs from $source (run install.sh)"
+    cmp -s -- "$source" "$target" || fail "$target differs from $source (run install.sh --setup)"
 }
 
 check_copy "$setup/AGENTS.md" "$config_home/AGENTS.md"
@@ -116,7 +116,7 @@ PY
 }
 
 config_ok=0
-for attempt in 1 2 3 4 5 6 7 8 9 10; do
+for _ in 1 2 3 4 5 6 7 8 9 10; do
     if check_config 2>"$workdir/config-check.err"; then
         config_ok=1
         break
@@ -171,7 +171,7 @@ def split_model(reference):
 for name, (mode, reference) in expected.items():
     agent = agents.get(name)
     if agent is None:
-        sys.exit(f"role agent {name} is not registered (run install.sh)")
+        sys.exit(f"role agent {name} is not registered (run install.sh --setup)")
     if agent.get("mode") != mode:
         sys.exit(f"{name} mode is {agent.get('mode')!r}, expected {mode!r}")
     bound = agent.get("model")
@@ -276,7 +276,7 @@ if sidebar_updates is not None:
         ("opencode.global.dat", "sidebar.view"),
     ).fetchone()
     if view_row is None:
-        sys.exit("Rune sidebar.view is missing; close Rune and re-run install.sh")
+        sys.exit("Rune sidebar.view is missing; close Rune and re-run install.sh --setup")
     check(json.loads(view_row[0]), sidebar_updates)
 print("PASS: Rune lane layout and subagent sidebar are applied")
 PY

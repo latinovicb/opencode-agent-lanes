@@ -78,7 +78,7 @@ def main() -> int:
     args = parser.parse_args()
 
     if not args.db.is_file():
-        print(f"skipped Rune settings: {args.db} does not exist; launch Rune once, then re-run", file=sys.stderr)
+        print(f"skipped Rune settings: {args.db} does not exist; launch Rune once, then re-run install.sh --setup", file=sys.stderr)
         return 2
     if not args.settings.is_file():
         print(f"missing settings file: {args.settings}", file=sys.stderr)
@@ -107,7 +107,7 @@ def main() -> int:
         if row is None:
             print(
                 "skipped Rune settings: settings.v3 is not in the database; "
-                "launch Rune once, then re-run install.sh",
+                "launch Rune once, then re-run install.sh --setup",
                 file=sys.stderr,
             )
             return 2

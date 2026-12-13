@@ -16,12 +16,14 @@ These are the applied OpenCode lane files that the dashboard describes:
 Run the installer. It copies the policy, config and agents; the live files are
 not symlinks, so editing this repo does not change OpenCode until you reinstall:
 
-    ./opencode/install.sh
-    ./opencode/verify-config.sh
-    ./opencode/verify-config.sh --smoke
+    # from the repository root
+    ./install.sh --setup
+    ./setup/opencode/verify-config.sh
+    ./setup/opencode/verify-config.sh --smoke
 
-After any edit here, re-run `install.sh`. The verifier fails if a deployed file
-differs from its source or is still a symlink.
+From this directory, `./opencode/install.sh` is the low-level copy step.
+After any edit here, re-run the installer. The verifier fails if a deployed
+file differs from its source or is still a symlink.
 
 Merge `opencode.jsonc` with any existing machine-local config; the MCP settings
 in `~/.config/opencode/opencode.json` are a separate document.
