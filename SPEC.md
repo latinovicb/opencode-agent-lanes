@@ -19,7 +19,7 @@ Reference cast; role bindings belong in the harness configuration.
 
 | Role | Purpose | Model in this setup |
 |---|---|---|
-| planner | plans, design/review/risky decisions; never executes | glm-5.3 |
+| planner | plans, design/review/risky decisions; never executes | deepseek-v4.1-flash |
 | verifier | independent PASS/FAIL verification with evidence | deepseek-v4.1-flash |
 | researcher | read-only investigation and evidence summaries | deepseek-v4.1-flash |
 | implementer | well-specified code changes and file transforms | deepseek-v4.1-flash |

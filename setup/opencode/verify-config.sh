@@ -218,7 +218,7 @@ python3 - "$workdir/models.json" <<'PY'
 import json, sys
 
 models = json.load(open(sys.argv[1]))["data"]
-for model_id in ("deepseek-v4.1-flash", "glm-5.3"):
+for model_id in ("deepseek-v4.1-flash",):
     model = next(
         (
             m for m in models
@@ -230,7 +230,7 @@ for model_id in ("deepseek-v4.1-flash", "glm-5.3"):
         sys.exit(f"model opencode-go/{model_id} is not available")
     if not any(v.get("id") == "max" for v in model.get("variants", [])):
         sys.exit(f"opencode-go/{model_id} has no max variant")
-print("PASS: both role models are available with the max variant")
+print("PASS: the role model is available with the max variant")
 PY
 
 rune_data=${RUNE_DATA_HOME:-"${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode"}

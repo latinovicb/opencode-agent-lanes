@@ -21,7 +21,7 @@ const CONTRACT = [
 ];
 
 const ROLES = [
-    "planner — glm-5.3 — plans, reviews, risky decisions",
+    "planner — deepseek-v4.1-flash — plans, reviews, risky decisions",
     "verifier — deepseek-v4.1-flash — independent PASS/FAIL evidence",
     "researcher — deepseek-v4.1-flash — read-only investigation",
     "implementer — deepseek-v4.1-flash — specified code changes",

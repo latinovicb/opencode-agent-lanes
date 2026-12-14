@@ -74,8 +74,8 @@ agents are hidden, and `subagent` is denied globally; the orchestrator's
 allow-list is the only way to start a child. Stick to the configured roles.
 
 - **Cast lazily.** Start a lane on its first real task — never pre-warm
-  capacity you may not use. Typical cast: one planner lane (glm-5.3), one
-  verifier lane (deepseek-v4.1-flash) and at most 2–3 executor lanes (researcher /
+  capacity you may not use. Typical cast: one planner lane (deepseek-v4.1-flash),
+  one verifier lane (deepseek-v4.1-flash) and at most 2–3 executor lanes (researcher /
   implementer / test-runner), no more than the work needs. Specialists
   (`asset-renderer`, `app-operator`) also get a lane on first use; never spawn
   a fresh child for a single job.
@@ -250,5 +250,3 @@ host command.
 - Calling built-in `general`/`explore` or bypassing the role allow-list:
   delegation goes through the configured roles.
 
-If the whole session is planning-heavy, suggest switching the session model to
-glm-5.3 instead of repeatedly consulting the planner lane.

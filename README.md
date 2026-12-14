@@ -83,7 +83,7 @@ live lane without editing these files.
 
 | Role | Model | Purpose |
 |---|---|---|
-| `planner` | `glm-5.3#max` | plans, design/review/risky decisions; never executes |
+| `planner` | `deepseek-v4.1-flash#max` | plans, design/review/risky decisions; never executes |
 | `verifier` | `deepseek-v4.1-flash#max` | independent PASS/FAIL verification with evidence |
 | `researcher` | `deepseek-v4.1-flash#max` | read-only investigation and evidence summaries |
 | `implementer` | `deepseek-v4.1-flash#max` | well-specified code changes and file transforms |
