@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Apply the repo's Rune UI settings to Rune's SQLite state.
 
-Rune stores preferences in `<data>/rune-opencode/opencode.sqlite` under the
-`state` table rows `opencode.global.dat` / `settings.v3` and
-`opencode.global.dat` / `sidebar.view`. There is no JSON config file; run this
-while Rune is closed after deploying the OpenCode setup.
+Rune stores preferences in `<data>/rune-opencode/opencode.sqlite` (honoring
+`RUNE_DATA_HOME` / `XDG_DATA_HOME`) under the `state` table rows
+`opencode.global.dat` / `settings.v3` and `opencode.global.dat` /
+`sidebar.view`. There is no JSON config file; run this while Rune is closed
+after deploying the OpenCode setup.
 
 The database is backed up before the first write. If Rune is running, restart
 it afterwards so the window reloads the stored settings.
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import sqlite3
 import sys
@@ -44,6 +46,14 @@ def rune_running() -> bool:
     return False
 
 
+def default_db_path() -> pathlib.Path:
+    rune_data = os.environ.get("RUNE_DATA_HOME")
+    if not rune_data:
+        base = os.environ.get("XDG_DATA_HOME") or pathlib.Path.home() / ".local" / "share"
+        rune_data = pathlib.Path(base) / "rune-opencode"
+    return pathlib.Path(rune_data) / "opencode.sqlite"
+
+
 def merge(target: dict, updates: dict) -> list[str]:
     """Apply updates in place; return the dotted keys that changed."""
     changed: list[str] = []
@@ -63,7 +73,7 @@ def main() -> int:
     parser.add_argument(
         "--db",
         type=pathlib.Path,
-        default=pathlib.Path.home() / ".local" / "share" / "rune-opencode" / "opencode.sqlite",
+        default=default_db_path(),
     )
     parser.add_argument(
         "--settings",
@@ -78,7 +88,7 @@ def main() -> int:
     args = parser.parse_args()
 
     if not args.db.is_file():
-        print(f"skipped Rune settings: {args.db} does not exist; launch Rune once, then re-run install.sh --setup", file=sys.stderr)
+        print(f"skipped Rune settings: {args.db} does not exist; launch Rune once, then re-run this script", file=sys.stderr)
         return 2
     if not args.settings.is_file():
         print(f"missing settings file: {args.settings}", file=sys.stderr)
@@ -107,7 +117,7 @@ def main() -> int:
         if row is None:
             print(
                 "skipped Rune settings: settings.v3 is not in the database; "
-                "launch Rune once, then re-run install.sh --setup",
+                "launch Rune once, then re-run this script",
                 file=sys.stderr,
             )
             return 2
@@ -158,7 +168,7 @@ def main() -> int:
                     )
     except sqlite3.Error as error:
         print(f"cannot update Rune settings: {error}", file=sys.stderr)
-        print("close Rune and re-run ./install.sh if the database is locked", file=sys.stderr)
+        print("close Rune and re-run this script if the database is locked", file=sys.stderr)
         return 2
     finally:
         connection.close()

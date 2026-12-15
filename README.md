@@ -10,10 +10,13 @@ The plugin shows:
 - every direct child lane's **role** (`agent`), **model** and title,
 - the shipped **lane contract** and **reference role cast**,
 - a **Lane models** tab with colored lane chips and provider, model and effort
-  selectors.
+  selectors,
+- **Compact** per lane and **Compact all** actions to queue a context
+  compaction.
 
-Clicking a lane copies its `sessionID`; the Lane models tab can switch that
-lane's provider/model/effort.
+Clicking a lane copies its `sessionID`; **Compact** queues a context
+compaction for one lane, **Compact all** for every direct child lane, and the
+Lane models tab can switch that lane's provider/model/effort.
 
 ## What it reads and writes
 
@@ -24,12 +27,14 @@ It reads the local OpenCode server:
   variants;
 - `GET /api/agent` for each role's configured default model, used by Undo.
 
-When you press **Apply** in the Lane models tab it sends one request:
+It makes two kinds of write request:
 
-- `POST /api/session/<lane>/model` with the chosen provider, model and
-  variant.
+- `POST /api/session/<lane>/model` with the chosen provider, model and variant
+  when you press **Apply** in the Lane models tab;
+- `POST /api/session/<lane>/compact` with `{}` (the API's default `steer`
+  delivery) when you press **Compact** or **Compact all** in the Lanes tab.
 
-That is the only write. It does **not** spawn, prompt, interrupt or delete
+Those are the only writes. It does **not** spawn, prompt, interrupt or delete
 sessions, write config or files, run shell commands, or make external network
 requests. It also does not install or edit the reference setup; the
 `setup/opencode` files are separate and optional.
@@ -108,9 +113,11 @@ automatically. The Lane spec tab keeps showing the shipped catalog above.
 - `verify-config.sh` — checks deployed copies, config, agents, model variants
   and layout.
 
-`./install.sh --setup` (or `--all`) copies these into `~/.config/opencode`.
-The verifier rejects symlinks; after editing any of these files, run the
-installer again. See [`setup/README.md`](setup/README.md).
+`./install.sh --setup` (or `--all`) copies `AGENTS.md`, `opencode.jsonc` and
+`agents/*.md` into `~/.config/opencode`; `rune-settings.json`,
+`apply-rune-settings.py` and `verify-config.sh` stay in this repo and are run
+separately. The verifier rejects symlinks; after editing any of these files,
+run the installer again. See [`setup/README.md`](setup/README.md).
 
 ## Install
 
@@ -124,11 +131,14 @@ From a clone:
     cd opencode-agent-lanes
     ./install.sh --all
 
-`--all` copies `setup/opencode/` into `~/.config/opencode` and links
-`plugin/` to `~/.local/share/rune-opencode/plugins/opencode-agent-lanes`
+`--all` copies the reference setup into `~/.config/opencode` and links `plugin/` to
+`~/.local/share/rune-opencode/plugins/opencode-agent-lanes`
 (or the XDG data directory). Use `--setup` to deploy only the reference
 setup, or `--plugin` to link only the runtime plugin; at least one action is
 required. See `./install.sh --help`.
+
+To apply the Rune sidebar/tab layout, close Rune first and run
+`python3 setup/opencode/apply-rune-settings.py` from the clone.
 
 Restart Rune and approve **OpenCode Agent Lanes** under
 **Settings → Extensions → Plugins**. The first run asks, and any changed plugin
@@ -160,11 +170,19 @@ Run the same checks CI runs:
 
 ## Use
 
-- `/lanes` or **Lanes**: the live dashboard for the routed session.
+- `/lanes` or **Lanes**: the live dashboard for the routed session. Each lane
+  has a **Compact** button; **Compact all** acts on every direct child lane.
 - `/lane-models` or **Lane models**: pick a direct child lane (each lane keeps
   a stable color), then choose its provider, model and effort.
 - `/lane-spec` or **Lane spec**: the predefined contract and reference role
   defaults.
+
+**Compact** queues a summary of one lane's history; **Compact all** queues it
+for every direct child lane. Requests use the API's default `steer` delivery,
+so compaction runs before the lane's next model call. The lane and its session
+are kept; compaction is not a reset or deletion. The controls are disabled on a
+read-only server, and Compact all continues through per-lane failures and
+reports how many queued and failed.
 
 Changing a lane's model applies from its next model call and resets its prompt
 cache; the lane keeps its accumulated context. The role defaults in the
@@ -178,7 +196,8 @@ when the panel has no history.
 
 - Reads `GET /api/session`, `GET /api/model` and `GET /api/agent` from the
   local OpenCode server.
-- Writes only `POST /api/session/<lane>/model` when you press Apply.
+- Writes only `POST /api/session/<lane>/model` on Apply and
+  `POST /api/session/<lane>/compact` on Compact or Compact all.
 - Cache hit rate: `cache.read / (input + cache.read)` from each session's
   aggregate token totals; shown as `—` when no tokens are recorded.
 - Clipboard use is limited to clicking a lane (copies its `sessionID`).

@@ -40,17 +40,22 @@ import tomllib
 manifest = tomllib.loads(Path("plugin/plugin.toml").read_text())
 if manifest.get("id") != "opencode-agent-lanes":
     raise SystemExit("plugin.toml id is wrong")
-if manifest.get("version") != "0.4.1":
-    raise SystemExit(f"plugin version is {manifest.get('version')!r}, expected 0.4.1")
+version = manifest.get("version")
+if not isinstance(version, str) or not re.fullmatch(r"\d+\.\d+\.\d+", version):
+    raise SystemExit(f"plugin version is {version!r}, expected X.Y.Z")
 if manifest.get("contract") != "1.15":
     raise SystemExit("plugin contract is not 1.15")
 if manifest.get("entry") != "init.js":
     raise SystemExit("plugin entry is not init.js")
 
 changelog = Path("CHANGELOG.md").read_text()
-version = manifest["version"]
-if not re.search(rf"^## {re.escape(version)}\b", changelog, re.M):
-    raise SystemExit(f"CHANGELOG has no {version} heading")
+latest = re.search(r"^##\s+(\S+)", changelog, re.M)
+if latest is None:
+    raise SystemExit("CHANGELOG has no release heading")
+if latest.group(1) != version:
+    raise SystemExit(
+        f"plugin version {version!r} does not match newest CHANGELOG heading {latest.group(1)!r}"
+    )
 
 config = json.loads(Path("setup/opencode/opencode.jsonc").read_text())
 expected = {"providerID": "opencode-go", "model": "deepseek-v4.1-flash", "variant": "max"}
@@ -69,11 +74,18 @@ for path in sorted(Path("setup/opencode/agents").glob("*.md")):
     model = re.search(r"^model:\s*(\S+)\s*$", text, re.M)
     if not name or name.group(1) != path.stem:
         raise SystemExit(f"{path}: missing or mismatched name")
-    if not model or not model.group(1).endswith("#max"):
-        raise SystemExit(f"{path}: model must end in #max")
+    if not model or model.group(1) != "opencode-go/deepseek-v4.1-flash#max":
+        raise SystemExit(f"{path}: model must be opencode-go/deepseek-v4.1-flash#max")
 
 print("PASS: manifest, config, agents")
 PY
+
+python3 - <<'PY'
+from pathlib import Path
+path = Path("setup/opencode/apply-rune-settings.py")
+compile(path.read_text(encoding="utf-8"), str(path), "exec")
+PY
+pass "apply-rune-settings.py syntax"
 
 "$repo/setup/opencode/install.sh" --dry-run >/dev/null || fail "setup installer dry-run"
 pass "setup installer dry-run"

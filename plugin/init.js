@@ -1,7 +1,8 @@
 // OpenCode Agent Lanes: the routed parent's subagent lanes, their cache hit rates,
-// the reusable-context contract, and per-lane provider/model/effort switching.
-// It reads lanes and switches a lane's model through the local OpenCode API;
-// nothing is spawned, prompted, interrupted or deleted.
+// the reusable-context contract, per-lane provider/model/effort switching, and
+// lane compaction. It reads lanes through the local OpenCode API, switches a
+// lane's model, and queues lane compaction; nothing is spawned, prompted,
+// interrupted or deleted.
 //
 // Rune 0.0.0-dev-528+ runs Psychoscript JS plugins (contract 1.15); the previous
 // Luau host is gone. This file is the port of init.luau.
@@ -21,13 +22,13 @@ const CONTRACT = [
 ];
 
 const ROLES = [
-    "planner — deepseek-v4.1-flash — plans, reviews, risky decisions",
-    "verifier — deepseek-v4.1-flash — independent PASS/FAIL evidence",
-    "researcher — deepseek-v4.1-flash — read-only investigation",
-    "implementer — deepseek-v4.1-flash — specified code changes",
-    "test-runner — deepseek-v4.1-flash — checks and failure triage",
-    "asset-renderer — deepseek-v4.1-flash — image/video/audio assets",
-    "app-operator — deepseek-v4.1-flash — live app/MCP operations",
+    "planner — deepseek-v4.1-flash#max — plans, reviews, risky decisions",
+    "verifier — deepseek-v4.1-flash#max — independent PASS/FAIL evidence",
+    "researcher — deepseek-v4.1-flash#max — read-only investigation",
+    "implementer — deepseek-v4.1-flash#max — specified code changes",
+    "test-runner — deepseek-v4.1-flash#max — checks and failure triage",
+    "asset-renderer — deepseek-v4.1-flash#max — image/video/audio assets",
+    "app-operator — deepseek-v4.1-flash#max — live app/MCP operations",
 ];
 
 const LANE_COLORS = {
@@ -133,6 +134,25 @@ module.exports = plugin.defineWindow((ctx) => {
     const busy = new Map();
     const selectedLane = new Map();
     const history = new Map();
+    const compactBusy = new Map();
+    const compactErrors = new Map();
+    let compactAllBusy = false;
+
+    async function requestCompaction(lane) {
+        try {
+            const response = await Server.RequestAsync("POST", `/api/session/${lane.id}/compact`, {});
+            if (response && response.ok) {
+                return "";
+            }
+            const message = responseMessage(response);
+            compactErrors.set(lane.id, message);
+            return message;
+        } catch (error) {
+            const message = String(error);
+            compactErrors.set(lane.id, message);
+            return message;
+        }
+    }
 
     Sessions.Changed.Connect(() => changed.Fire());
     Sessions.RoutedChanged.Connect(() => changed.Fire());
@@ -216,86 +236,202 @@ module.exports = plugin.defineWindow((ctx) => {
                     return bt - at;
                 });
 
+                const writable = Server.CanWrite();
                 const parentRate = cacheRate(parent && parent.tokens);
+                const lanesCompacting = lanes.some((item) => compactBusy.get(item.id) === true);
                 const rows = [];
                 if (lanes.length === 0) {
                     rows.push(ui.text("No lanes for this session.", { size: 13, color: "text-weak", py: 8 }));
                 } else {
                     for (const lane of lanes) {
-                        const model = lane.model || {};
                         const title = lane.title && lane.title.length > 0 ? lane.title : lane.id;
                         const detail = `${lane.agent || "?"} · ${modelRef(lane.model)} · cache ${rateLabel(cacheRate(lane.tokens))}`;
-                        rows.push(
-                            ui.row(
-                                {
-                                    key: `lane-${lane.id}`,
-                                    role: "button",
-                                    label: `${title} (${detail})`,
-                                    w: "full",
-                                    h: 30,
-                                    px: 8,
-                                    gap: 8,
-                                    align: "center",
-                                    radius: 4,
-                                    hover: "surface-hover",
-                                    press: "surface-press",
-                                    hoverGroup: true,
-                                    onPress: view.Handler(() => {
-                                        System.CopyText(lane.id);
-                                    }),
-                                },
-                                [
-                                    ui.box({
-                                        w: 8,
-                                        h: 8,
+                        const compacting = compactBusy.get(lane.id) === true;
+                        const error = compactErrors.get(lane.id);
+                        const laneChildren = [
+                            ui.row({ w: "full", gap: 8, align: "center" }, [
+                                ui.row(
+                                    {
+                                        key: `copy-${lane.id}`,
+                                        role: "button",
+                                        label: `${title} (${detail})`,
+                                        grow: 1,
+                                        h: 30,
+                                        px: 8,
+                                        gap: 8,
+                                        align: "center",
                                         radius: 4,
-                                        fill: ui.hex(laneColor(String(lane.agent || ""))),
+                                        hover: "surface-hover",
+                                        press: "surface-press",
+                                        hoverGroup: true,
+                                        onPress: view.Handler(() => {
+                                            System.CopyText(lane.id);
+                                        }),
+                                    },
+                                    [
+                                        ui.box({
+                                            w: 8,
+                                            h: 8,
+                                            radius: 4,
+                                            fill: ui.hex(laneColor(String(lane.agent || ""))),
+                                        }),
+                                        ui.text(title, { size: 13, color: "text-strong" }),
+                                        ui.text(detail, { size: 11, color: "text-weak" }),
+                                    ]
+                                ),
+                                ui.button({
+                                    key: `compact-${lane.id}`,
+                                    text: compacting ? "Compacting…" : "Compact",
+                                    help: "Queue a context compaction for this lane",
+                                    loading: compacting,
+                                    disabled: !writable || compactAllBusy || compacting,
+                                    onPress: view.Handler(async () => {
+                                        if (
+                                            !Server.CanWrite() ||
+                                            compactAllBusy ||
+                                            compactBusy.get(lane.id) === true
+                                        ) {
+                                            return;
+                                        }
+                                        compactBusy.set(lane.id, true);
+                                        compactErrors.delete(lane.id);
+                                        changed.Fire();
+                                        try {
+                                            const message = await requestCompaction(lane);
+                                            if (message === "") {
+                                                Server.Invalidate("/api/session");
+                                                Toast.Success(
+                                                    "Compaction queued",
+                                                    `${lane.agent || "?"} · ${title}`
+                                                );
+                                            } else {
+                                                Toast.Error("Lane compaction failed", message);
+                                            }
+                                        } finally {
+                                            compactBusy.delete(lane.id);
+                                            changed.Fire();
+                                        }
                                     }),
-                                    ui.text(title, { size: 13, color: "text-strong" }),
-                                    ui.text(detail, { size: 11, color: "text-weak" }),
-                                ]
-                            )
-                        );
+                                }),
+                            ]),
+                        ];
+                        if (error) {
+                            laneChildren.push(
+                                ui.text(`Compact failed: ${error}`, {
+                                    size: 11,
+                                    color: "text-weak",
+                                    px: 8,
+                                    py: 2,
+                                })
+                            );
+                        }
+                        rows.push(ui.col({ key: `lane-${lane.id}`, w: "full", gap: 2 }, laneChildren));
                     }
                 }
 
-                return ui.col(
-                    { w: "full", h: "full", scrollY: true, pad: 16, gap: 10, fill: "bg-base" },
-                    [
-                        ui.row({ w: "full", gap: 24 }, [
-                            ui.col({ grow: 1, gap: 3 }, [
-                                ui.text("Lanes", { size: 11, color: "text-weak" }),
-                                ui.metric({
-                                    value: lanes.length,
-                                    text: String(lanes.length),
-                                    size: 20,
-                                    weight: "semibold",
-                                    color: "text-strong",
-                                }),
-                            ]),
-                            ui.col({ grow: 1, gap: 3 }, [
-                                ui.text("Parent cache hit", { size: 11, color: "text-weak" }),
-                                ui.metric({
-                                    value: parentRate || 0,
-                                    text: rateLabel(parentRate),
-                                    size: 20,
-                                    weight: "semibold",
-                                    color: "text-strong",
-                                }),
-                            ]),
-                        ]),
-                        ui.row({ w: "full", gap: 8, align: "center" }, [
-                            ui.text("Click a lane to copy its sessionID.", { size: 11, color: "text-weak" }),
-                            ui.spacer(),
-                            ui.button({
-                                text: "Lane models",
-                                onPress: view.Handler(() => {
-                                    Layout.TogglePanel("models", { transition: "default" });
-                                }),
+                const children = [
+                    ui.row({ w: "full", gap: 24 }, [
+                        ui.col({ grow: 1, gap: 3 }, [
+                            ui.text("Lanes", { size: 11, color: "text-weak" }),
+                            ui.metric({
+                                value: lanes.length,
+                                text: String(lanes.length),
+                                size: 20,
+                                weight: "semibold",
+                                color: "text-strong",
                             }),
                         ]),
-                        ...rows,
-                    ]
+                        ui.col({ grow: 1, gap: 3 }, [
+                            ui.text("Parent cache hit", { size: 11, color: "text-weak" }),
+                            ui.metric({
+                                value: parentRate || 0,
+                                text: rateLabel(parentRate),
+                                size: 20,
+                                weight: "semibold",
+                                color: "text-strong",
+                            }),
+                        ]),
+                    ]),
+                    ui.row({ w: "full", gap: 8, align: "center" }, [
+                        ui.text("Click a lane to copy its sessionID.", { size: 11, color: "text-weak" }),
+                        ui.spacer(),
+                        ui.button({
+                            key: "compact-all",
+                            text: compactAllBusy ? "Compacting all…" : "Compact all",
+                            help: "Queue a context compaction for every child lane",
+                            loading: compactAllBusy,
+                            disabled: !writable || compactAllBusy || lanes.length === 0 || lanesCompacting,
+                            onPress: view.Handler(async () => {
+                                if (
+                                    !Server.CanWrite() ||
+                                    compactAllBusy ||
+                                    lanes.length === 0 ||
+                                    lanes.some((item) => compactBusy.get(item.id) === true)
+                                ) {
+                                    return;
+                                }
+                                compactAllBusy = true;
+                                for (const item of lanes) {
+                                    compactBusy.set(item.id, true);
+                                    compactErrors.delete(item.id);
+                                }
+                                changed.Fire();
+                                try {
+                                    const results = await Promise.all(
+                                        lanes.map((item) => requestCompaction(item))
+                                    );
+                                    const succeeded = results.filter((message) => message === "").length;
+                                    const failed = results.length - succeeded;
+                                    const firstError = results.find((message) => message !== "") || "";
+                                    if (succeeded > 0) {
+                                        Server.Invalidate("/api/session");
+                                    }
+                                    if (failed === 0) {
+                                        Toast.Success(
+                                            "Compaction queued",
+                                            `${succeeded} ${succeeded === 1 ? "lane" : "lanes"}`
+                                        );
+                                    } else if (succeeded === 0) {
+                                        Toast.Error(
+                                            "Lane compaction failed",
+                                            `${failed} ${failed === 1 ? "lane" : "lanes"}${firstError ? `: ${firstError}` : ""}`
+                                        );
+                                    } else {
+                                        Toast.Error(
+                                            "Lane compaction partially queued",
+                                            `${succeeded} queued, ${failed} failed${firstError ? `: ${firstError}` : ""}`
+                                        );
+                                    }
+                                } finally {
+                                    compactAllBusy = false;
+                                    for (const item of lanes) {
+                                        compactBusy.delete(item.id);
+                                    }
+                                    changed.Fire();
+                                }
+                            }),
+                        }),
+                        ui.button({
+                            text: "Lane models",
+                            onPress: view.Handler(() => {
+                                Layout.TogglePanel("models", { transition: "default" });
+                            }),
+                        }),
+                    ]),
+                ];
+                if (!writable) {
+                    children.push(
+                        ui.text("This server is read-only; compaction is disabled.", {
+                            size: 11,
+                            color: "text-weak",
+                            py: 2,
+                        })
+                    );
+                }
+                children.push(...rows);
+                return ui.col(
+                    { w: "full", h: "full", scrollY: true, pad: 16, gap: 10, fill: "bg-base" },
+                    children
                 );
             });
         },

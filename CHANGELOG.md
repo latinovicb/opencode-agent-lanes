@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.2 - 2026-12-15
+
+- Add **Compact** per lane and **Compact all** in the Lanes tab, queuing
+  `POST /api/session/<lane>/compact` with the API's default `steer` delivery.
+- Align the Lane spec role catalog with `deepseek-v4.1-flash#max`.
+- Make `apply-rune-settings.py` honor `RUNE_DATA_HOME` / `XDG_DATA_HOME` and
+  point retry messages at the script itself.
+- Clarify setup deployment docs and drop retired DSH references.
+
 ## 0.4.1 - 2026-12-13
 
 - Unify the installer: `./install.sh --plugin`, `--setup` or `--all`; the

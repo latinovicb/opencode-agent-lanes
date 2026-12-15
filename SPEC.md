@@ -19,13 +19,13 @@ Reference cast; role bindings belong in the harness configuration.
 
 | Role | Purpose | Model in this setup |
 |---|---|---|
-| planner | plans, design/review/risky decisions; never executes | deepseek-v4.1-flash |
-| verifier | independent PASS/FAIL verification with evidence | deepseek-v4.1-flash |
-| researcher | read-only investigation and evidence summaries | deepseek-v4.1-flash |
-| implementer | well-specified code changes and file transforms | deepseek-v4.1-flash |
-| test-runner | runs checks, triages failures, reports exit codes | deepseek-v4.1-flash |
-| asset-renderer | image/video/audio production and self-verification | deepseek-v4.1-flash |
-| app-operator | live app/MCP operation, state inspection and saving | deepseek-v4.1-flash |
+| planner | plans, design/review/risky decisions; never executes | deepseek-v4.1-flash#max |
+| verifier | independent PASS/FAIL verification with evidence | deepseek-v4.1-flash#max |
+| researcher | read-only investigation and evidence summaries | deepseek-v4.1-flash#max |
+| implementer | well-specified code changes and file transforms | deepseek-v4.1-flash#max |
+| test-runner | runs checks, triages failures, reports exit codes | deepseek-v4.1-flash#max |
+| asset-renderer | image/video/audio production and self-verification | deepseek-v4.1-flash#max |
+| app-operator | live app/MCP operation, state inspection and saving | deepseek-v4.1-flash#max |
 
 Keep at most one lane per role. A second same-role lane is a deliberate
 parallel split, not the default.
@@ -53,8 +53,6 @@ parallel split, not the default.
 ## 5. Reset, never tidy
 
 - **Never close or delete a lane to tidy up or free a slot.**
-- **DSH:** close_subagent releases the resident slot but keeps the session;
-  the same lane rehydrates warm on the next send_message.
 - **OpenCode:** there is no close; session delete permanently destroys the
   lane and its context, so it is not cleanup.
 - Reset a lane only when its context is stale or wrong, its model is wrong, or
@@ -96,22 +94,23 @@ read.
 
 - OpenCode: opencode api get /api/session; lanes are children whose parentID
   is the parent session.
-- DSH: list_agents (when mounted).
 - Forgetting a lane after a resume or compaction is not a reason to spawn a new
   one; recover the existing sessionID first.
 
 ## 9. Dashboard
 
 - **Lanes** tab / /lanes: lane count, parent cache hit, per-lane cache hit,
-  and the lane list. Each lane has a stable color dot. Clicking a lane copies
-  its sessionID.
+  and the lane list. Each lane has a stable color dot, a **Compact** button,
+  and clicking the lane copies its sessionID. **Compact all** queues a
+  compaction for every direct child lane.
 - **Lane models** tab / /lane-models: colored lane chips, then provider, model
   and effort. Each lane keeps a stable per-role color. Apply sends only the
   lane's session model switch. Undo discards pending selections, or restores
   the previous/role-default model.
 - **Lane spec** tab / /lane-spec: this contract.
 - Side effects: no spawn, prompt, interrupt or delete; no config or file
-  writes. The only write is `POST /api/session/<lane>/model`.
+  writes. Writes are `POST /api/session/<lane>/model` on model Apply and
+  `POST /api/session/<lane>/compact` on Compact or Compact all.
 
 ## 10. Per-lane model selection
 
@@ -126,3 +125,16 @@ read.
 - Undo first discards unapplied changes. With no pending changes it switches
   back to the model recorded before the last Apply, or to the role's configured
   default when no history exists.
+
+## 11. Lane compaction
+
+- **Compact** queues a summary of one lane's history with
+  `POST /api/session/<lane>/compact` and an empty JSON body `{}`;
+  **Compact all** sends the same request for every direct child lane.
+- The API's default `steer` delivery is used: compaction runs before the lane's
+  next model call, ahead of queued messages. It is queued, not immediate.
+- Compaction keeps the lane and its session; it does not delete or reset it.
+- Both actions are disabled when `Server.CanWrite()` is false or when no lane
+  exists. Requests show loading state and keep failures inline per lane;
+  Compact all continues through failures and reports how many lanes queued and
+  how many failed.
