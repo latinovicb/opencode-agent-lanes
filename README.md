@@ -1,6 +1,6 @@
 # OpenCode Agent Lanes
 
-An OpenCode (Rune) side-panel plugin for **role lanes**. A lane is a role's
+An OpenCode Dev (Rune-based) side-panel plugin for **role lanes**. A lane is a role's
 long-lived child session (`parentID` = the routed session), not a task.
 
 The plugin shows:
@@ -109,7 +109,7 @@ automatically. The Lane spec tab keeps showing the shipped catalog above.
 - `AGENTS.md` — the delegation and lane policy.
 - `opencode.jsonc` — orchestrator default, delegation depth 1, role allow-list.
 - `agents/*.md` — the orchestrator plus the seven roles in the table above.
-- `rune-settings.json` / `apply-rune-settings.py` — Rune tab and sidebar layout.
+- `rune-settings.json` / `apply-rune-settings.py` — OpenCode Dev tab and sidebar layout.
 - `verify-config.sh` — checks deployed copies, config, agents, model variants
   and layout.
 
@@ -121,8 +121,9 @@ run the installer again. See [`setup/README.md`](setup/README.md).
 
 ## Install
 
-Rune plugins are folders; there is no npm package or plugin registry. This
-build targets Rune plugin contract `1.15` (Rune `0.0.0-dev-528` and newer,
+OpenCode Dev plugins are Rune folders; there is no npm package or plugin
+registry. This build targets Rune plugin contract `1.15` (OpenCode Dev
+`0.0.0-dev-1469` and newer, and older OpenCode (Rune) `0.0.0-dev-528`+;
 Psychoscript JS plugins).
 
 From a clone:
@@ -137,15 +138,15 @@ From a clone:
 setup, or `--plugin` to link only the runtime plugin; at least one action is
 required. See `./install.sh --help`.
 
-To apply the Rune sidebar/tab layout, close Rune first and run
+To apply the OpenCode Dev sidebar/tab layout, close OpenCode Dev first and run
 `python3 setup/opencode/apply-rune-settings.py` from the clone.
 
-Restart Rune and approve **OpenCode Agent Lanes** under
-**Settings → Extensions → Plugins**. The first run asks, and any changed plugin
-file asks again.
+Restart OpenCode Dev (or the older OpenCode (Rune) app) and approve **OpenCode
+Agent Lanes** under **Settings → Extensions → Plugins**. The first run asks, and
+any changed plugin file asks again.
 
 The runtime plugin is the `plugin/` folder. `--plugin` links only that
-folder, so README, `SPEC.md` and `setup/` changes do not invalidate Rune's
+folder, so README, `SPEC.md` and `setup/` changes do not invalidate the app's
 trust hash. `--setup` deploys copies, so re-run it after editing the reference
 files.
 
@@ -153,10 +154,6 @@ To install a copy instead:
 
     mkdir -p ~/.local/share/rune-opencode/plugins
     cp -r plugin ~/.local/share/rune-opencode/plugins/opencode-agent-lanes
-
-For a one-off run:
-
-    opencode-rune --plugin-dir /path/to/opencode-agent-lanes/plugin
 
 Linux follows XDG; macOS uses
 `~/Library/Application Support/rune-opencode`; Windows uses
@@ -202,11 +199,12 @@ when the panel has no history.
   aggregate token totals; shown as `—` when no tokens are recorded.
 - Clipboard use is limited to clicking a lane (copies its `sessionID`).
 - No file or config writes, no shell commands, no external network access.
-- Requires Rune plugin contract `1.15` (Rune `0.0.0-dev-528`+).
+- Requires OpenCode Dev `0.0.0-dev-1469`+ or OpenCode (Rune) `0.0.0-dev-528`+
+  (Rune plugin contract `1.15`).
 
 ## Repository layout
 
-- `plugin/` — the runtime Rune plugin (`plugin.toml` + `init.js`).
+- `plugin/` — the runtime OpenCode Dev plugin (Rune contract 1.15; `plugin.toml` + `init.js`).
 - `SPEC.md` — the long-form lane model, lifecycle and cache economics.
 - `setup/opencode/` — optional reference harness configuration.
 - `install.sh` — `--plugin`, `--setup` or `--all` entrypoint.
@@ -214,7 +212,7 @@ when the panel has no history.
 
 ## Publishing
 
-A Rune plugin is its folder. Publish this repository or a release archive and
+An OpenCode Dev plugin is its folder. Publish this repository or a release archive and
 point users at the install steps above; there is no registry to submit to.
 Keep `plugin/` (`plugin.toml` + `*.js`), `SPEC.md` and `README.md`
 together.

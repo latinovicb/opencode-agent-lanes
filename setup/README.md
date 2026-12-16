@@ -1,4 +1,4 @@
-# Reference agent lane setup (OpenCode)
+# Reference agent lane setup (OpenCode Dev)
 
 These are the applied OpenCode lane files that the dashboard describes:
 
@@ -6,10 +6,10 @@ These are the applied OpenCode lane files that the dashboard describes:
 - `opencode/opencode.jsonc` — default `orchestrator`, `experimental.subagent_depth: 1`,
   global `subagent` deny, hidden `general`/`explore`, and the `build` model override.
 - `opencode/agents/*.md` — orchestrator plus the seven role agents.
-- `opencode/rune-settings.json` and `apply-rune-settings.py` — the Rune sidebar/tab
-  layout (Customize, project groups, Show → Subagents).
+- `opencode/rune-settings.json` and `apply-rune-settings.py` — the OpenCode Dev
+  sidebar/tab layout (Customize, project groups, Show → Subagents).
 - `opencode/verify-config.sh` — checks deployed copies, config, agents, model variants,
-  Rune layout and optionally one verifier spawn.
+  OpenCode Dev layout and optionally one verifier spawn.
 
 ## Install into ~/.config/opencode
 
@@ -33,9 +33,10 @@ in `~/.config/opencode/opencode.json` are a separate document.
     ./opencode/verify-config.sh
     ./opencode/verify-config.sh --smoke
 
-## Rune layout
+## OpenCode Dev layout
 
-Close Rune before applying the SQLite settings, then reopen it and approve
-**OpenCode Agent Lanes** under Settings → Extensions → Plugins:
+Close OpenCode Dev (or the older OpenCode (Rune) app) before applying the
+SQLite settings, then reopen it and approve **OpenCode Agent Lanes** under
+Settings → Extensions → Plugins:
 
     python3 ./opencode/apply-rune-settings.py

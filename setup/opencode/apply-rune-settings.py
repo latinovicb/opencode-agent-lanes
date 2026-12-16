@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Apply the repo's Rune UI settings to Rune's SQLite state.
+"""Apply the repo's OpenCode Dev (Rune) UI settings to its SQLite state.
 
-Rune stores preferences in `<data>/rune-opencode/opencode.sqlite` (honoring
-`RUNE_DATA_HOME` / `XDG_DATA_HOME`) under the `state` table rows
+OpenCode Dev stores preferences in `<data>/rune-opencode/opencode.sqlite`
+(honoring `RUNE_DATA_HOME` / `XDG_DATA_HOME`) under the `state` table rows
 `opencode.global.dat` / `settings.v3` and `opencode.global.dat` /
-`sidebar.view`. There is no JSON config file; run this while Rune is closed
-after deploying the OpenCode setup.
+`sidebar.view`. There is no JSON config file; run this while OpenCode Dev is
+closed after deploying the OpenCode setup.
 
-The database is backed up before the first write. If Rune is running, restart
-it afterwards so the window reloads the stored settings.
+The database is backed up before the first write. If OpenCode Dev is running,
+restart it afterwards so the window reloads the stored settings.
 """
 
 from __future__ import annotations
@@ -30,16 +30,17 @@ SIDEBAR_DEFAULTS = {
     "show": {"recent": True, "subagents": False, "serverLabels": True},
     "collapsed": {},
 }
+RUNE_PROCESS_NAMES = {"opencode-dev", "opencode-rune"}
 
 
 def rune_running() -> bool:
-    """True while a Rune window is alive; it rewrites the state on save."""
+    """True while an OpenCode Dev/Rune window is alive; it rewrites state on save."""
     proc = pathlib.Path("/proc")
     if not proc.is_dir():
         return False
     for entry in proc.glob("[0-9]*/comm"):
         try:
-            if entry.read_text().strip() == "opencode-rune":
+            if entry.read_text().strip() in RUNE_PROCESS_NAMES:
                 return True
         except OSError:
             continue
@@ -83,20 +84,20 @@ def main() -> int:
     parser.add_argument(
         "--force",
         action="store_true",
-        help="write even when a Rune window is running (for tests)",
+        help="write even when an OpenCode Dev window is running (for tests)",
     )
     args = parser.parse_args()
 
     if not args.db.is_file():
-        print(f"skipped Rune settings: {args.db} does not exist; launch Rune once, then re-run this script", file=sys.stderr)
+        print(f"skipped OpenCode Dev settings: {args.db} does not exist; launch OpenCode Dev once, then re-run this script", file=sys.stderr)
         return 2
     if not args.settings.is_file():
         print(f"missing settings file: {args.settings}", file=sys.stderr)
         return 2
     if not args.force and rune_running():
         print(
-            "Rune is running and will overwrite the database on its next save; "
-            "close Rune, then re-run this script (or set the layout in Settings)",
+            "OpenCode Dev is running and will overwrite the database on its next save; "
+            "close OpenCode Dev, then re-run this script (or set the layout in Settings)",
             file=sys.stderr,
         )
         return 3
@@ -106,7 +107,7 @@ def main() -> int:
     try:
         connection = sqlite3.connect(args.db, timeout=10)
     except sqlite3.Error as error:
-        print(f"cannot open Rune settings database: {error}", file=sys.stderr)
+        print(f"cannot open OpenCode Dev settings database: {error}", file=sys.stderr)
         return 2
 
     try:
@@ -116,8 +117,8 @@ def main() -> int:
         ).fetchone()
         if row is None:
             print(
-                "skipped Rune settings: settings.v3 is not in the database; "
-                "launch Rune once, then re-run this script",
+                "skipped OpenCode Dev settings: settings.v3 is not in the database; "
+                "launch OpenCode Dev once, then re-run this script",
                 file=sys.stderr,
             )
             return 2
@@ -136,7 +137,7 @@ def main() -> int:
             sidebar_changed = merge(sidebar, sidebar_updates)
 
         if not changed and not sidebar_changed:
-            print("Rune settings already current")
+            print("OpenCode Dev settings already current")
             return 0
 
         backup = args.db.with_name(
@@ -167,8 +168,8 @@ def main() -> int:
                         (ROW_NAME, SIDEBAR_KEY, value, now),
                     )
     except sqlite3.Error as error:
-        print(f"cannot update Rune settings: {error}", file=sys.stderr)
-        print("close Rune and re-run this script if the database is locked", file=sys.stderr)
+        print(f"cannot update OpenCode Dev settings: {error}", file=sys.stderr)
+        print("close OpenCode Dev and re-run this script if the database is locked", file=sys.stderr)
         return 2
     finally:
         connection.close()
@@ -178,8 +179,8 @@ def main() -> int:
         summary.append("settings: " + ", ".join(changed))
     if sidebar_changed:
         summary.append("sidebar: " + ", ".join(sidebar_changed))
-    print("updated Rune " + "; ".join(summary))
-    print("restart Rune if it is open so the window reloads them")
+    print("updated OpenCode Dev " + "; ".join(summary))
+    print("restart OpenCode Dev if it is open so the window reloads them")
     return 0
 
 

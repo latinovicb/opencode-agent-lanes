@@ -239,7 +239,7 @@ if [ -f "$rune_data/opencode.sqlite" ]; then
     mkdir -p "$rune_snapshot"
     cp -f "$rune_data"/opencode.sqlite* "$rune_snapshot/" 2>/dev/null || true
     if [ ! -f "$rune_snapshot/opencode.sqlite" ]; then
-        printf 'INFO: Rune database could not be snapshotted; close Rune and re-run\n'
+        printf 'INFO: OpenCode Dev database could not be snapshotted; close OpenCode Dev and re-run\n'
     else
     python3 - "$rune_snapshot/opencode.sqlite" "$setup/rune-settings.json" <<'PY'
 import json, sqlite3, sys
@@ -251,10 +251,10 @@ try:
         ("opencode.global.dat", "settings.v3"),
     ).fetchone()
 except sqlite3.DatabaseError as error:
-    print(f"INFO: Rune settings unreadable ({error}); close Rune and re-run")
+    print(f"INFO: OpenCode Dev settings unreadable ({error}); close OpenCode Dev and re-run")
     sys.exit(0)
 if row is None:
-    sys.exit("Rune settings.v3 is missing from the database")
+    sys.exit("OpenCode Dev settings.v3 is missing from the database")
 settings = json.loads(row[0])
 updates = json.loads(open(sys.argv[2]).read())
 sidebar_updates = updates.pop("sidebar_view", None)
@@ -264,10 +264,10 @@ def check(target, wanted, path=""):
         name = f"{path}.{key}" if path else key
         if isinstance(value, dict):
             if not isinstance(target.get(key), dict):
-                sys.exit(f"Rune setting {name} is missing")
+                sys.exit(f"OpenCode Dev setting {name} is missing")
             check(target[key], value, name)
         elif target.get(key) != value:
-            sys.exit(f"Rune setting {name} is {target.get(key)!r}, expected {value!r}")
+            sys.exit(f"OpenCode Dev setting {name} is {target.get(key)!r}, expected {value!r}")
 
 check(settings, updates)
 if sidebar_updates is not None:
@@ -276,9 +276,9 @@ if sidebar_updates is not None:
         ("opencode.global.dat", "sidebar.view"),
     ).fetchone()
     if view_row is None:
-        sys.exit("Rune sidebar.view is missing; close Rune and re-run install.sh --setup")
+        sys.exit("OpenCode Dev sidebar.view is missing; close OpenCode Dev and re-run install.sh --setup")
     check(json.loads(view_row[0]), sidebar_updates)
-print("PASS: Rune lane layout and subagent sidebar are applied")
+print("PASS: OpenCode Dev lane layout and subagent sidebar are applied")
 PY
     fi
 fi

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.3 - 2026-12-16
+
+- Update documentation and setup messages for OpenCode Dev (Rune contract
+  1.15, `0.0.0-dev-1469`+; still compatible with older OpenCode (Rune)
+  `0.0.0-dev-528`+).
+- Make `apply-rune-settings.py` detect both `opencode-dev` and
+  `opencode-rune` windows before writing the SQLite state.
+- Remove the obsolete `opencode-rune --plugin-dir` one-off run instruction.
+- No runtime plugin behavior changes beyond the version.
+
 ## 0.4.2 - 2026-12-15
 
 - Add **Compact** per lane and **Compact all** in the Lanes tab, queuing
