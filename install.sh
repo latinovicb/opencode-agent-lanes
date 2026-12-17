@@ -4,6 +4,7 @@ set -euo pipefail
 
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 data=${RUNE_DATA_HOME:-"${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode"}
+stable_data=${RUNE_STABLE_DATA_HOME:-"${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode.stable"}
 do_plugin=0
 do_setup=0
 
@@ -11,12 +12,25 @@ usage() {
     cat <<'EOF'
 Usage: ./install.sh --plugin | --setup | --all
 
-  --plugin   Link plugin/ into Rune's user plugin folder.
+  --plugin   Link plugin/ into Rune's user plugin folder(s).
   --setup    Copy setup/opencode/ into ~/.config/opencode.
   --all      Do both.
 
 At least one action is required.
 EOF
+}
+
+link_plugin() {
+    local channel_data=$1
+    local target="$channel_data/plugins/opencode-agent-lanes"
+    local source="$repo/plugin"
+
+    mkdir -p "$channel_data/plugins"
+    if [ -e "$target" ] && [ ! -L "$target" ]; then
+        mv -- "$target" "$target.bak.$(date +%Y%m%d%H%M%S)"
+    fi
+    ln -sfn -- "$source" "$target"
+    printf 'linked %s -> %s\n' "$target" "$source"
 }
 
 while [ "$#" -gt 0 ]; do
@@ -42,14 +56,9 @@ fi
 
 if [ "$do_plugin" -eq 1 ]; then
     printf -- '── plugin\n'
-    target="$data/plugins/opencode-agent-lanes"
-    source="$repo/plugin"
-
-    mkdir -p "$data/plugins"
-    if [ -e "$target" ] && [ ! -L "$target" ]; then
-        mv -- "$target" "$target.bak.$(date +%Y%m%d%H%M%S)"
+    link_plugin "$data"
+    if [ -d "$stable_data" ] || [ -n "${RUNE_STABLE_DATA_HOME:-}" ]; then
+        link_plugin "$stable_data"
     fi
-    ln -sfn -- "$source" "$target"
-    printf 'linked %s -> %s\n' "$target" "$source"
-    printf 'restart Rune and approve OpenCode Agent Lanes under Settings -> Extensions -> Plugins\n'
+    printf 'restart OpenCode Dev and stable and approve OpenCode Agent Lanes under Settings -> Extensions -> Plugins\n'
 fi

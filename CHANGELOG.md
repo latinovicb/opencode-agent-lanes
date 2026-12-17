@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.4 - 2026-12-17
+
+- Fix the Lanes and Lane models panels to read direct child lanes through
+  `GET /api/session?parentID=<sid>&limit=1000` and the routed parent through
+  `GET /api/session/<sid>`, so older child lanes are not hidden by the session
+  API's default 50-row page.
+- Update `rune-settings.json` for OpenCode v2.6.2 New navigation
+  (`settings.v3.navigation`: explicit `experimentalEnabled`, project grouping,
+  subagents) and apply/verify it in both OpenCode Dev and stable channel
+  databases.
+- Extend `apply-rune-settings.py` with `--channel dev|stable|all` (default all),
+  `RUNE_STABLE_DATA_HOME`, detection of the stable `opencode` window alongside
+  `opencode-dev`/`opencode-rune`, and `sidebar_view.show.subagents` enabled by
+  default.
+- Link `plugin/` into the stable channel's plugin folder when present (or when
+  `RUNE_STABLE_DATA_HOME` is set) in `install.sh --plugin`.
+- Update README and setup docs for OpenCode Dev + stable and the new navigation
+  settings schema.
+
 ## 0.4.3 - 2026-12-16
 
 - Update documentation and setup messages for OpenCode Dev (Rune contract

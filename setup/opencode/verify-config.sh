@@ -3,8 +3,9 @@
 #
 # Deployment is copy-based: run install.sh --setup after editing here. This script
 # fails if a deployed file is missing, still a symlink, or differs from source.
+# It checks the OpenCode Dev and stable channel layout databases when present.
 #
-#   ./setup/opencode/verify-config.sh           # copies, config, agents, models
+#   ./setup/opencode/verify-config.sh           # copies, config, agents, models, layout
 #   ./setup/opencode/verify-config.sh --smoke   # also spawn one verifier child
 set -euo pipefail
 
@@ -233,30 +234,44 @@ for model_id in ("deepseek-v4.1-flash",):
 print("PASS: the role model is available with the max variant")
 PY
 
-rune_data=${RUNE_DATA_HOME:-"${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode"}
-if [ -f "$rune_data/opencode.sqlite" ]; then
-    rune_snapshot="$workdir/rune-snapshot"
-    mkdir -p "$rune_snapshot"
-    cp -f "$rune_data"/opencode.sqlite* "$rune_snapshot/" 2>/dev/null || true
-    if [ ! -f "$rune_snapshot/opencode.sqlite" ]; then
-        printf 'INFO: OpenCode Dev database could not be snapshotted; close OpenCode Dev and re-run\n'
-    else
-    python3 - "$rune_snapshot/opencode.sqlite" "$setup/rune-settings.json" <<'PY'
+verify_channel_settings() {
+    local channel=$1 label=$2 data_dir=$3
+    local db="$data_dir/opencode.sqlite"
+    if [ ! -f "$db" ]; then
+        printf 'INFO: OpenCode %s database not found at %s; skipping layout check\n' "$label" "$db"
+        return 0
+    fi
+    local snapshot="$workdir/${channel}-snapshot"
+    mkdir -p "$snapshot"
+    local snapshot_ok=1
+    cp -f "$db" "$snapshot/opencode.sqlite" 2>/dev/null || snapshot_ok=0
+    for suffix in -wal -shm; do
+        if [ -f "$db$suffix" ]; then
+            cp -f "$db$suffix" "$snapshot/opencode.sqlite$suffix" 2>/dev/null || snapshot_ok=0
+        fi
+    done
+    if [ "$snapshot_ok" -ne 1 ]; then
+        printf 'INFO: OpenCode %s database could not be snapshotted; close OpenCode %s and re-run\n' "$label" "$label"
+        return 0
+    fi
+    python3 - "$snapshot/opencode.sqlite" "$setup/rune-settings.json" "$label" <<'PY'
 import json, sqlite3, sys
 
+path, settings_path, label = sys.argv[1], sys.argv[2], sys.argv[3]
+
 try:
-    connection = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True, timeout=10)
+    connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=10)
     row = connection.execute(
         "SELECT value FROM state WHERE name = ? AND key = ?",
         ("opencode.global.dat", "settings.v3"),
     ).fetchone()
 except sqlite3.DatabaseError as error:
-    print(f"INFO: OpenCode Dev settings unreadable ({error}); close OpenCode Dev and re-run")
+    print(f"INFO: OpenCode {label} settings unreadable ({error}); close OpenCode {label} and re-run")
     sys.exit(0)
 if row is None:
-    sys.exit("OpenCode Dev settings.v3 is missing from the database")
+    sys.exit(f"OpenCode {label} settings.v3 is missing from the database")
 settings = json.loads(row[0])
-updates = json.loads(open(sys.argv[2]).read())
+updates = json.loads(open(settings_path).read())
 sidebar_updates = updates.pop("sidebar_view", None)
 
 def check(target, wanted, path=""):
@@ -264,10 +279,10 @@ def check(target, wanted, path=""):
         name = f"{path}.{key}" if path else key
         if isinstance(value, dict):
             if not isinstance(target.get(key), dict):
-                sys.exit(f"OpenCode Dev setting {name} is missing")
+                sys.exit(f"OpenCode {label} setting {name} is missing")
             check(target[key], value, name)
         elif target.get(key) != value:
-            sys.exit(f"OpenCode Dev setting {name} is {target.get(key)!r}, expected {value!r}")
+            sys.exit(f"OpenCode {label} setting {name} is {target.get(key)!r}, expected {value!r}")
 
 check(settings, updates)
 if sidebar_updates is not None:
@@ -276,12 +291,16 @@ if sidebar_updates is not None:
         ("opencode.global.dat", "sidebar.view"),
     ).fetchone()
     if view_row is None:
-        sys.exit("OpenCode Dev sidebar.view is missing; close OpenCode Dev and re-run install.sh --setup")
+        sys.exit(f"OpenCode {label} sidebar.view is missing; close OpenCode {label} and re-run install.sh --setup")
     check(json.loads(view_row[0]), sidebar_updates)
-print("PASS: OpenCode Dev lane layout and subagent sidebar are applied")
+print(f"PASS: OpenCode {label} lane layout and subagent sidebar are applied")
 PY
-    fi
-fi
+}
+
+rune_data=${RUNE_DATA_HOME:-"${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode"}
+rune_stable_data=${RUNE_STABLE_DATA_HOME:-"${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode.stable"}
+verify_channel_settings dev "Dev" "$rune_data"
+verify_channel_settings stable "stable" "$rune_stable_data"
 
 if [ "$smoke" -eq 1 ]; then
     verifier_ref=$(awk -F': ' '/^model:/{print $2; exit}' "$setup/agents/verifier.md")

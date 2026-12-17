@@ -1,7 +1,7 @@
 # OpenCode Agent Lanes
 
-An OpenCode Dev (Rune-based) side-panel plugin for **role lanes**. A lane is a role's
-long-lived child session (`parentID` = the routed session), not a task.
+An OpenCode Dev/stable (Rune-based) side-panel plugin for **role lanes**. A lane is a
+role's long-lived child session (`parentID` = the routed session), not a task.
 
 The plugin shows:
 
@@ -22,7 +22,10 @@ Lane models tab can switch that lane's provider/model/effort.
 
 It reads the local OpenCode server:
 
-- `GET /api/session` for the routed session and its direct child lanes;
+- `GET /api/session?parentID=<sid>&limit=1000` for the routed session's direct
+  child lanes (the `parentID` filter avoids older lanes falling off the default
+  50-session page) and `GET /api/session/<sid>` for the routed parent's cache
+  totals;
 - `GET /api/model` for the provider/model catalog and each model's effort
   variants;
 - `GET /api/agent` for each role's configured default model, used by Undo.
@@ -109,9 +112,11 @@ automatically. The Lane spec tab keeps showing the shipped catalog above.
 - `AGENTS.md` — the delegation and lane policy.
 - `opencode.jsonc` — orchestrator default, delegation depth 1, role allow-list.
 - `agents/*.md` — the orchestrator plus the seven roles in the table above.
-- `rune-settings.json` / `apply-rune-settings.py` — OpenCode Dev tab and sidebar layout.
+- `rune-settings.json` / `apply-rune-settings.py` — OpenCode Dev and stable
+  New navigation, project grouping and subagent sidebar layout
+  (`settings.v3.navigation`).
 - `verify-config.sh` — checks deployed copies, config, agents, model variants
-  and layout.
+  and the Dev/stable layout databases.
 
 `./install.sh --setup` (or `--all`) copies `AGENTS.md`, `opencode.jsonc` and
 `agents/*.md` into `~/.config/opencode`; `rune-settings.json`,
@@ -121,10 +126,10 @@ run the installer again. See [`setup/README.md`](setup/README.md).
 
 ## Install
 
-OpenCode Dev plugins are Rune folders; there is no npm package or plugin
-registry. This build targets Rune plugin contract `1.15` (OpenCode Dev
-`0.0.0-dev-1469` and newer, and older OpenCode (Rune) `0.0.0-dev-528`+;
-Psychoscript JS plugins).
+OpenCode Dev and stable plugins are Rune folders; there is no npm package or
+plugin registry. This build targets Rune plugin contract `1.15` (OpenCode Dev
+`0.0.0-dev-1469` and newer, OpenCode stable `2.6.1` and newer, and older
+OpenCode (Rune) `0.0.0-dev-528`+; Psychoscript JS plugins).
 
 From a clone:
 
@@ -134,28 +139,34 @@ From a clone:
 
 `--all` copies the reference setup into `~/.config/opencode` and links `plugin/` to
 `~/.local/share/rune-opencode/plugins/opencode-agent-lanes`
-(or the XDG data directory). Use `--setup` to deploy only the reference
-setup, or `--plugin` to link only the runtime plugin; at least one action is
-required. See `./install.sh --help`.
+(or the XDG data directory); when the stable channel's data directory exists it
+also links `~/.local/share/rune-opencode.stable/plugins/opencode-agent-lanes`
+(`RUNE_STABLE_DATA_HOME` overrides that path). Use `--setup` to deploy only the
+reference setup, or `--plugin` to link only the runtime plugin; at least one
+action is required. See `./install.sh --help`.
 
-To apply the OpenCode Dev sidebar/tab layout, close OpenCode Dev first and run
-`python3 setup/opencode/apply-rune-settings.py` from the clone.
+To apply the OpenCode Dev and stable sidebar/tab layout, close both apps first
+and run `python3 setup/opencode/apply-rune-settings.py` from the clone. It
+updates both existing channel databases; use `--channel dev|stable` to limit it
+to one or `--db <path>` for a single explicit database. The `navigation`
+settings (`experimentalEnabled`, project grouping, subagents) require OpenCode
+v2.6.2+ (PR #72118); older builds normalize those fields.
 
-Restart OpenCode Dev (or the older OpenCode (Rune) app) and approve **OpenCode
-Agent Lanes** under **Settings → Extensions → Plugins**. The first run asks, and
-any changed plugin file asks again.
+Restart OpenCode Dev and/or stable and approve **OpenCode Agent Lanes** under
+**Settings → Extensions → Plugins**. The first run asks, and any changed plugin
+file asks again.
 
 The runtime plugin is the `plugin/` folder. `--plugin` links only that
 folder, so README, `SPEC.md` and `setup/` changes do not invalidate the app's
 trust hash. `--setup` deploys copies, so re-run it after editing the reference
 files.
 
-To install a copy instead:
+To install a copy instead (repeat for `rune-opencode.stable` on the stable channel):
 
     mkdir -p ~/.local/share/rune-opencode/plugins
     cp -r plugin ~/.local/share/rune-opencode/plugins/opencode-agent-lanes
 
-Linux follows XDG; macOS uses
+Linux follows XDG; the stable channel uses `rune-opencode.stable`. macOS uses
 `~/Library/Application Support/rune-opencode`; Windows uses
 `%APPDATA%\rune-opencode`.
 
@@ -191,20 +202,21 @@ when the panel has no history.
 
 ## Data and safety
 
-- Reads `GET /api/session`, `GET /api/model` and `GET /api/agent` from the
-  local OpenCode server.
+- Reads `GET /api/session?parentID=<sid>&limit=1000`, `GET /api/session/<sid>`,
+  `GET /api/model` and `GET /api/agent` from the local OpenCode server.
 - Writes only `POST /api/session/<lane>/model` on Apply and
   `POST /api/session/<lane>/compact` on Compact or Compact all.
 - Cache hit rate: `cache.read / (input + cache.read)` from each session's
   aggregate token totals; shown as `—` when no tokens are recorded.
 - Clipboard use is limited to clicking a lane (copies its `sessionID`).
 - No file or config writes, no shell commands, no external network access.
-- Requires OpenCode Dev `0.0.0-dev-1469`+ or OpenCode (Rune) `0.0.0-dev-528`+
-  (Rune plugin contract `1.15`).
+- Requires OpenCode Dev `0.0.0-dev-1469`+ or OpenCode stable `2.6.1`+ (older
+  OpenCode (Rune) `0.0.0-dev-528`+; Rune plugin contract `1.15`). The shipped
+  navigation layout requires OpenCode v2.6.2+.
 
 ## Repository layout
 
-- `plugin/` — the runtime OpenCode Dev plugin (Rune contract 1.15; `plugin.toml` + `init.js`).
+- `plugin/` — the runtime OpenCode Dev/stable plugin (Rune contract 1.15; `plugin.toml` + `init.js`).
 - `SPEC.md` — the long-form lane model, lifecycle and cache economics.
 - `setup/opencode/` — optional reference harness configuration.
 - `install.sh` — `--plugin`, `--setup` or `--all` entrypoint.
@@ -212,7 +224,7 @@ when the panel has no history.
 
 ## Publishing
 
-An OpenCode Dev plugin is its folder. Publish this repository or a release archive and
+An OpenCode Dev/stable plugin is its folder. Publish this repository or a release archive and
 point users at the install steps above; there is no registry to submit to.
 Keep `plugin/` (`plugin.toml` + `*.js`), `SPEC.md` and `README.md`
 together.

@@ -208,28 +208,27 @@ module.exports = plugin.defineWindow((ctx) => {
         render: (view, props) => {
             const sid = props.sessionId;
             const version = `${sid}:${changed.Version()}`;
-            const sessions = Server.Resource("/api/session", version);
-            const memoVersion = `${version}:${sessions.generation}`;
+            const childrenResource =
+                sid === ""
+                    ? null
+                    : Server.Resource(`/api/session?parentID=${Server.EncodeUri(sid)}&limit=1000`, version);
+            const parentResource = sid === "" ? null : Server.Resource(`/api/session/${Server.EncodeUri(sid)}`, version);
+            const memoVersion = `${version}:${childrenResource ? childrenResource.generation : 0}:${
+                parentResource ? parentResource.generation : 0
+            }`;
 
             return view.Memo("lanes", memoVersion, () => {
                 if (sid === "") {
                     return ui.text("Open a session to see its lanes.", { size: 13, color: "text-weak", py: 12 });
                 }
-                if (!sessions.json) {
+                if (!childrenResource.json) {
                     return ui.text("Loading lanes…", { size: 13, color: "text-weak", py: 12 });
                 }
 
-                const data = sessions.json.data || [];
-                let parent = null;
-                const lanes = [];
-                for (const item of data) {
-                    if (item.id === sid) {
-                        parent = item;
-                    }
-                    if (item.parentID === sid) {
-                        lanes.push(item);
-                    }
-                }
+                const data = childrenResource.json.data || [];
+                const parent =
+                    parentResource.json && parentResource.json.data ? parentResource.json.data : null;
+                const lanes = data.filter((item) => item.parentID === sid);
                 lanes.sort((a, b) => {
                     const at = (a.time && a.time.updated) || 0;
                     const bt = (b.time && b.time.updated) || 0;
@@ -446,29 +445,27 @@ module.exports = plugin.defineWindow((ctx) => {
         render: (view, props) => {
             const sid = props.sessionId;
             const version = `${sid}:${changed.Version()}`;
-            const sessions = Server.Resource("/api/session", version);
+            const childrenResource =
+                sid === ""
+                    ? null
+                    : Server.Resource(`/api/session?parentID=${Server.EncodeUri(sid)}&limit=1000`, version);
             const catalog = Server.Resource("/api/model", version);
             const agents = Server.Resource("/api/agent", version);
-            const memoVersion = `${version}:${sessions.generation}:${catalog.generation}:${agents.generation}`;
+            const memoVersion = `${version}:${childrenResource ? childrenResource.generation : 0}:${catalog.generation}:${agents.generation}`;
 
             return view.Memo("lane-models", memoVersion, () => {
                 if (sid === "") {
                     return ui.text("Open a session to configure its lanes.", { size: 13, color: "text-weak", py: 12 });
                 }
-                if (!sessions.json) {
+                if (!childrenResource.json) {
                     return ui.text("Loading lanes…", { size: 13, color: "text-weak", py: 12 });
                 }
                 if (!catalog.json) {
                     return ui.text("Loading model catalog…", { size: 13, color: "text-weak", py: 12 });
                 }
 
-                const data = sessions.json.data || [];
-                const lanes = [];
-                for (const item of data) {
-                    if (item.parentID === sid) {
-                        lanes.push(item);
-                    }
-                }
+                const data = childrenResource.json.data || [];
+                const lanes = data.filter((item) => item.parentID === sid);
                 lanes.sort((a, b) => {
                     const at = (a.time && a.time.updated) || 0;
                     const bt = (b.time && b.time.updated) || 0;

@@ -8,6 +8,23 @@
     "navigation": "tabs",
     "tabGrouping": "project"
   },
+  "navigation": {
+    "experimentalEnabled": true,
+    "seeded": true,
+    "mode": "sessions",
+    "tabPosition": "top",
+    "groupBy": "project",
+    "rowDetails": "compact",
+    "show": "all",
+    "showDays": 14,
+    "showProject": false,
+    "showServer": false,
+    "rowActions": ["pin"],
+    "subagents": true,
+    "archived": false,
+    "runningAtBottom": false,
+    "autoArchive": "never"
+  },
   "sidebar_view": {
     "grouping": "project",
     "ordering": "manual",

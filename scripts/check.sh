@@ -66,7 +66,32 @@ if config.get("default_agent") != "orchestrator":
 if config.get("experimental", {}).get("subagent_depth") != 1:
     raise SystemExit("subagent_depth is not 1")
 
-json.loads(Path("setup/opencode/rune-settings.json").read_text())
+settings = json.loads(Path("setup/opencode/rune-settings.json").read_text())
+navigation = settings.get("navigation", {})
+for key, expected_value in (
+    ("experimentalEnabled", True),
+    ("seeded", True),
+    ("mode", "sessions"),
+    ("tabPosition", "top"),
+    ("groupBy", "project"),
+    ("rowDetails", "compact"),
+    ("show", "all"),
+    ("showDays", 14),
+    ("showProject", False),
+    ("showServer", False),
+    ("subagents", True),
+    ("archived", False),
+    ("runningAtBottom", False),
+    ("autoArchive", "never"),
+):
+    if navigation.get(key) != expected_value:
+        raise SystemExit(
+            f"rune-settings navigation.{key} is {navigation.get(key)!r}, expected {expected_value!r}"
+        )
+if navigation.get("rowActions") != ["pin"]:
+    raise SystemExit(f"rune-settings navigation.rowActions is {navigation.get('rowActions')!r}, expected ['pin']")
+if settings.get("sidebar_view", {}).get("show", {}).get("subagents") is not True:
+    raise SystemExit("rune-settings sidebar_view.show.subagents must be true")
 
 for path in sorted(Path("setup/opencode/agents").glob("*.md")):
     text = path.read_text()
@@ -87,6 +112,86 @@ compile(path.read_text(encoding="utf-8"), str(path), "exec")
 PY
 pass "apply-rune-settings.py syntax"
 
+settings_tmp=$(mktemp -d)
+trap 'rm -rf "$settings_tmp"' EXIT
+python3 - "$settings_tmp/dev/opencode.sqlite" "$settings_tmp/stable/opencode.sqlite" <<'PY'
+import json, pathlib, sqlite3, sys
+
+for path in map(pathlib.Path, sys.argv[1:]):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(path)
+    connection.execute("CREATE TABLE state (name TEXT, key TEXT, value TEXT, updated_at INTEGER)")
+    connection.executemany(
+        "INSERT INTO state (name, key, value, updated_at) VALUES (?, ?, ?, ?)",
+        [
+            (
+                "opencode.global.dat",
+                "settings.v3",
+                json.dumps(
+                    {
+                        "general": {"keep": "me"},
+                        "navigation": {"mode": "tabs", "groupBy": "none", "subagents": False, "legacy": 1},
+                    }
+                ),
+                0,
+            ),
+            (
+                "opencode.global.dat",
+                "sidebar.view",
+                json.dumps(
+                    {
+                        "grouping": "none",
+                        "ordering": "manual",
+                        "show": {"recent": True, "subagents": False, "serverLabels": False},
+                        "collapsed": {},
+                    }
+                ),
+                0,
+            ),
+        ],
+    )
+    connection.commit()
+    connection.close()
+PY
+RUNE_DATA_HOME="$settings_tmp/dev" \
+    RUNE_STABLE_DATA_HOME="$settings_tmp/stable" \
+    python3 setup/opencode/apply-rune-settings.py --force >/dev/null \
+    || fail "apply-rune-settings.py did not update both channel databases"
+python3 - "$settings_tmp/dev/opencode.sqlite" "$settings_tmp/stable/opencode.sqlite" <<'PY'
+import glob, json, sqlite3, sys
+
+for path in sys.argv[1:]:
+    connection = sqlite3.connect(path)
+    settings = json.loads(
+        connection.execute(
+            "SELECT value FROM state WHERE name = ? AND key = ?",
+            ("opencode.global.dat", "settings.v3"),
+        ).fetchone()[0]
+    )
+    navigation = settings.get("navigation", {})
+    if (
+        navigation.get("experimentalEnabled") is not True
+        or navigation.get("groupBy") != "project"
+        or navigation.get("subagents") is not True
+    ):
+        raise SystemExit(f"{path}: navigation settings not applied: {navigation!r}")
+    if settings.get("general", {}).get("keep") != "me" or navigation.get("legacy") != 1:
+        raise SystemExit(f"{path}: existing settings were not preserved")
+    view = json.loads(
+        connection.execute(
+            "SELECT value FROM state WHERE name = ? AND key = ?",
+            ("opencode.global.dat", "sidebar.view"),
+        ).fetchone()[0]
+    )
+    if view.get("show", {}).get("subagents") is not True:
+        raise SystemExit(f"{path}: sidebar_view.show.subagents not applied")
+    if not glob.glob(f"{path}.bak.*"):
+        raise SystemExit(f"{path}: no backup was created")
+PY
+rm -rf "$settings_tmp"
+trap - EXIT
+pass "apply-rune-settings.py applies and preserves both channel databases"
+
 "$repo/setup/opencode/install.sh" --dry-run >/dev/null || fail "setup installer dry-run"
 pass "setup installer dry-run"
 
@@ -98,9 +203,11 @@ install_tmp=$(mktemp -d)
 trap 'rm -rf "$install_tmp"' EXIT
 HOME="$install_tmp/home" \
     RUNE_DATA_HOME="$install_tmp/rune" \
+    RUNE_STABLE_DATA_HOME="$install_tmp/rune-stable" \
     OPENCODE_CONFIG_HOME="$install_tmp/opencode" \
     "$repo/install.sh" --all >/dev/null || fail "install.sh --all"
 [ -L "$install_tmp/rune/plugins/opencode-agent-lanes" ] || fail "plugin link missing"
+[ -L "$install_tmp/rune-stable/plugins/opencode-agent-lanes" ] || fail "stable plugin link missing"
 [ -f "$install_tmp/opencode/AGENTS.md" ] || fail "AGENTS.md copy missing"
 [ -f "$install_tmp/opencode/agents/verifier.md" ] || fail "agent copy missing"
 rm -rf "$install_tmp"

@@ -1,4 +1,4 @@
-# Reference agent lane setup (OpenCode Dev)
+# Reference agent lane setup (OpenCode Dev and stable)
 
 These are the applied OpenCode lane files that the dashboard describes:
 
@@ -6,10 +6,11 @@ These are the applied OpenCode lane files that the dashboard describes:
 - `opencode/opencode.jsonc` — default `orchestrator`, `experimental.subagent_depth: 1`,
   global `subagent` deny, hidden `general`/`explore`, and the `build` model override.
 - `opencode/agents/*.md` — orchestrator plus the seven role agents.
-- `opencode/rune-settings.json` and `apply-rune-settings.py` — the OpenCode Dev
-  sidebar/tab layout (Customize, project groups, Show → Subagents).
+- `opencode/rune-settings.json` and `apply-rune-settings.py` — the OpenCode Dev and
+  stable New navigation, project grouping and Show → Subagents layout
+  (`settings.v3.navigation`, plus legacy `sidebar_view`).
 - `opencode/verify-config.sh` — checks deployed copies, config, agents, model variants,
-  OpenCode Dev layout and optionally one verifier spawn.
+  the OpenCode Dev and stable layout databases and optionally one verifier spawn.
 
 ## Install into ~/.config/opencode
 
@@ -33,10 +34,23 @@ in `~/.config/opencode/opencode.json` are a separate document.
     ./opencode/verify-config.sh
     ./opencode/verify-config.sh --smoke
 
-## OpenCode Dev layout
+## OpenCode Dev and stable layout
 
-Close OpenCode Dev (or the older OpenCode (Rune) app) before applying the
-SQLite settings, then reopen it and approve **OpenCode Agent Lanes** under
-Settings → Extensions → Plugins:
+OpenCode Dev and stable keep their UI state in separate SQLite databases:
+
+- Dev: `~/.local/share/rune-opencode/opencode.sqlite` (`RUNE_DATA_HOME` overrides
+  the data directory; `XDG_DATA_HOME` is honored).
+- stable: `~/.local/share/rune-opencode.stable/opencode.sqlite`
+  (`RUNE_STABLE_DATA_HOME` overrides the data directory).
+
+Close OpenCode Dev and stable before applying the SQLite settings, then reopen the
+app(s) and approve **OpenCode Agent Lanes** under Settings → Extensions → Plugins:
 
     python3 ./opencode/apply-rune-settings.py
+    python3 ./opencode/apply-rune-settings.py --channel stable
+
+By default it updates every existing channel database (use `--channel dev|stable`
+to limit it, or `--db <path>` for one explicit database). The layout uses
+`settings.v3.navigation` with `experimentalEnabled: true`, project grouping and
+subagents, which requires OpenCode v2.6.2+ (PR #72118); older builds normalize
+those fields away.
