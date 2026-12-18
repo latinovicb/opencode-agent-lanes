@@ -224,10 +224,19 @@ when the panel has no history.
 
 ## Publishing
 
-An OpenCode plugin is its folder. Publish this repository or a release archive and
-point users at the install steps above; there is no registry to submit to.
-Keep `plugin/` (`plugin.toml` + `*.js`), `SPEC.md` and `README.md`
-together.
+The Rune plugin is its folder. Publish this repository or a release archive and
+point users at the install steps above. Keep `plugin/` (`plugin.toml` +
+`*.js`), `SPEC.md` and `README.md` together.
+
+The runtime plugin is also mirrored to npm as `opencode-agent-lanes`. It is a
+distribution mirror, not an `opencode plugin add` package:
+
+    ./scripts/publish-plugin.sh --dry-run   # show the tarball
+    ./scripts/publish-plugin.sh             # npm publish
+
+The script stages `plugin/init.js`, `plugin/plugin.toml`, `README.md`,
+`SPEC.md`, `CHANGELOG.md` and `LICENSE`, generates the package manifest from
+the plugin version, and publishes with `--access public`.
 
 ## License
 

@@ -1,13 +1,24 @@
 # Changelog
 
-## 0.4.6 - 2026-12-18
+## 0.4.7 - 2026-12-18
 
 - Add **Apply to all** in the Lane models tab: sets every direct child lane to
   the selected provider, model and effort with one action.
 - Each lane keeps its own previous model in history, so per-lane Undo still
   restores it; failures are reported per lane and summarized in a toast.
+- Lanes already on the target model are skipped, and the selects, Apply and
+  Undo are disabled while the all-lane action runs.
+- Add `scripts/publish-plugin.sh` to stage the runtime plugin plus docs and
+  publish the npm mirror.
 - No new endpoints or capabilities: it uses the existing
   `POST /api/session/<lane>/model` write.
+
+## 0.4.6 - 2026-12-18
+
+- Ship the repository documentation (README, SPEC, CHANGELOG and LICENSE)
+  with the npm package; `scripts/publish-plugin.sh` stages `plugin/` plus
+  those files and runs `npm publish`.
+- No runtime plugin changes.
 
 ## 0.4.5 - 2026-12-18
 

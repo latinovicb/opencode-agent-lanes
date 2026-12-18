@@ -18,7 +18,7 @@ command -v node >/dev/null 2>&1 || fail "node is required"
 node --check plugin/init.js || fail "plugin/init.js has a syntax error"
 pass "plugin/init.js syntax"
 
-for script in install.sh setup/opencode/install.sh setup/opencode/verify-config.sh scripts/check.sh; do
+for script in install.sh setup/opencode/install.sh setup/opencode/verify-config.sh scripts/check.sh scripts/publish-plugin.sh; do
     bash -n "$script" || fail "$script has a syntax error"
 done
 pass "shell syntax"
