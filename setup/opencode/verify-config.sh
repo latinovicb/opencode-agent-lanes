@@ -272,7 +272,25 @@ if row is None:
     sys.exit(f"OpenCode {label} settings.v3 is missing from the database")
 settings = json.loads(row[0])
 updates = json.loads(open(settings_path).read())
-sidebar_updates = updates.pop("sidebar_view", None)
+navigation = settings.get("navigation")
+if not isinstance(navigation, dict):
+    sys.exit(f"OpenCode {label} navigation settings are missing")
+obsolete = (
+    "experimentalEnabled",
+    "seeded",
+    "show",
+    "showDays",
+    "tabPosition",
+    "autoArchive",
+    "archived",
+    "runningAtBottom",
+)
+stale = [key for key in obsolete if key in navigation]
+if stale:
+    sys.exit(
+        f"OpenCode {label} navigation has obsolete keys ({', '.join(stale)}); "
+        f"close OpenCode {label} and re-run install.sh --setup"
+    )
 
 def check(target, wanted, path=""):
     for key, value in wanted.items():
@@ -285,15 +303,7 @@ def check(target, wanted, path=""):
             sys.exit(f"OpenCode {label} setting {name} is {target.get(key)!r}, expected {value!r}")
 
 check(settings, updates)
-if sidebar_updates is not None:
-    view_row = connection.execute(
-        "SELECT value FROM state WHERE name = ? AND key = ?",
-        ("opencode.global.dat", "sidebar.view"),
-    ).fetchone()
-    if view_row is None:
-        sys.exit(f"OpenCode {label} sidebar.view is missing; close OpenCode {label} and re-run install.sh --setup")
-    check(json.loads(view_row[0]), sidebar_updates)
-print(f"PASS: OpenCode {label} lane layout and subagent sidebar are applied")
+print(f"PASS: OpenCode {label} v2.6.4 navigation layout is applied")
 PY
 }
 

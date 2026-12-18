@@ -4,13 +4,15 @@
 OpenCode Dev and stable store preferences in
 `<data>/rune-opencode/opencode.sqlite` and
 `<data>/rune-opencode.stable/opencode.sqlite` (honoring `RUNE_DATA_HOME`,
-`RUNE_STABLE_DATA_HOME` and `XDG_DATA_HOME`) under the `state` table rows
-`opencode.global.dat` / `settings.v3` and `opencode.global.dat` /
-`sidebar.view`. There is no JSON config file; run this while OpenCode Dev and
-stable are closed after deploying the OpenCode setup.
+`RUNE_STABLE_DATA_HOME` and `XDG_DATA_HOME`) under the `state` table row
+`opencode.global.dat` / `settings.v3`. There is no JSON config file; run this
+while OpenCode Dev and stable are closed after deploying the OpenCode setup.
 
-The database is backed up before the first write. If OpenCode Dev or stable is
-running, restart it afterwards so the window reloads the stored settings.
+The repo's `navigation` object replaces the stored one so obsolete
+#72118-era keys are removed; other sections merge recursively, preserving
+unknown keys. The database is backed up before the first write. If OpenCode
+Dev or stable is running, restart it afterwards so the window reloads the
+stored settings.
 """
 
 from __future__ import annotations
@@ -25,13 +27,7 @@ import time
 
 ROW_NAME = "opencode.global.dat"
 ROW_KEY = "settings.v3"
-SIDEBAR_KEY = "sidebar.view"
-SIDEBAR_DEFAULTS = {
-    "grouping": "project",
-    "ordering": "manual",
-    "show": {"recent": True, "subagents": True, "serverLabels": True},
-    "collapsed": {},
-}
+NAVIGATION_KEY = "navigation"
 RUNE_PROCESS_NAMES = {"opencode", "opencode-dev", "opencode-rune"}
 CHANNEL_LABELS = {"dev": "OpenCode Dev", "stable": "OpenCode stable"}
 
@@ -76,12 +72,7 @@ def merge(target: dict, updates: dict) -> list[str]:
     return changed
 
 
-def apply_db(
-    label: str,
-    db: pathlib.Path,
-    updates: dict,
-    sidebar_updates: dict | None,
-) -> tuple[int, bool]:
+def apply_db(label: str, db: pathlib.Path, updates: dict) -> tuple[int, bool]:
     try:
         connection = sqlite3.connect(db, timeout=10)
     except sqlite3.Error as error:
@@ -102,19 +93,13 @@ def apply_db(
             return 2, False
 
         settings = json.loads(row[0])
-        changed = merge(settings, updates)
+        navigation = updates.get(NAVIGATION_KEY)
+        changed = merge(settings, {key: value for key, value in updates.items() if key != NAVIGATION_KEY})
+        if navigation is not None and settings.get(NAVIGATION_KEY) != navigation:
+            settings[NAVIGATION_KEY] = navigation
+            changed.append(NAVIGATION_KEY)
 
-        sidebar = None
-        sidebar_changed: list[str] = []
-        if sidebar_updates is not None:
-            sidebar_row = connection.execute(
-                "SELECT value FROM state WHERE name = ? AND key = ?",
-                (ROW_NAME, SIDEBAR_KEY),
-            ).fetchone()
-            sidebar = json.loads(sidebar_row[0]) if sidebar_row else json.loads(json.dumps(SIDEBAR_DEFAULTS))
-            sidebar_changed = merge(sidebar, sidebar_updates)
-
-        if not changed and not sidebar_changed:
+        if not changed:
             print(f"{label} settings already current")
             return 0, False
 
@@ -127,22 +112,10 @@ def apply_db(
 
         now = int(time.time() * 1000)
         with connection:
-            if changed:
-                connection.execute(
-                    "UPDATE state SET value = ?, updated_at = ? WHERE name = ? AND key = ?",
-                    (json.dumps(settings, separators=(",", ":")), now, ROW_NAME, ROW_KEY),
-                )
-            if sidebar_changed:
-                value = json.dumps(sidebar, separators=(",", ":"))
-                cursor = connection.execute(
-                    "UPDATE state SET value = ?, updated_at = ? WHERE name = ? AND key = ?",
-                    (value, now, ROW_NAME, SIDEBAR_KEY),
-                )
-                if cursor.rowcount == 0:
-                    connection.execute(
-                        "INSERT INTO state (name, key, value, updated_at) VALUES (?, ?, ?, ?)",
-                        (ROW_NAME, SIDEBAR_KEY, value, now),
-                    )
+            connection.execute(
+                "UPDATE state SET value = ?, updated_at = ? WHERE name = ? AND key = ?",
+                (json.dumps(settings, separators=(",", ":")), now, ROW_NAME, ROW_KEY),
+            )
     except sqlite3.Error as error:
         print(f"cannot update {label} settings: {error}", file=sys.stderr)
         print("close OpenCode Dev and OpenCode stable and re-run this script if the database is locked", file=sys.stderr)
@@ -150,12 +123,7 @@ def apply_db(
     finally:
         connection.close()
 
-    summary = []
-    if changed:
-        summary.append("settings: " + ", ".join(changed))
-    if sidebar_changed:
-        summary.append("sidebar: " + ", ".join(sidebar_changed))
-    print(f"updated {label} " + "; ".join(summary))
+    print(f"updated {label} settings: {', '.join(changed)}")
     return 0, True
 
 
@@ -228,12 +196,14 @@ def main() -> int:
             return 3
 
     updates = json.loads(args.settings.read_text())
-    sidebar_updates = updates.pop("sidebar_view", None)
+    if not isinstance(updates.get(NAVIGATION_KEY), dict):
+        print(f"missing navigation object in settings file: {args.settings}", file=sys.stderr)
+        return 2
 
     result = 0
     updated_any = False
     for label, db in targets:
-        code, updated = apply_db(label, db, updates, sidebar_updates)
+        code, updated = apply_db(label, db, updates)
         updated_any = updated_any or updated
         if code != 0 and result == 0:
             result = code

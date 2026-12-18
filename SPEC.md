@@ -101,7 +101,7 @@ read.
 
 - **Lanes** tab / /lanes: lane count, parent cache hit, per-lane cache hit,
   and the lane list. Each lane has a stable color dot, a **Compact** button,
-  and clicking the lane copies its sessionID. **Compact all** queues a
+  and clicking the lane opens it in a tab. **Compact all** queues a
   compaction for every direct child lane.
 - **Lane models** tab / /lane-models: colored lane chips, then provider, model
   and effort. Each lane keeps a stable per-role color. Apply sends only the

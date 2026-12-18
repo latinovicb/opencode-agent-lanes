@@ -14,7 +14,7 @@ The plugin shows:
 - **Compact** per lane and **Compact all** actions to queue a context
   compaction.
 
-Clicking a lane copies its `sessionID`; **Compact** queues a context
+Clicking a lane opens it in a tab; **Compact** queues a context
 compaction for one lane, **Compact all** for every direct child lane, and the
 Lane models tab can switch that lane's provider/model/effort.
 
@@ -113,8 +113,8 @@ automatically. The Lane spec tab keeps showing the shipped catalog above.
 - `opencode.jsonc` — orchestrator default, delegation depth 1, role allow-list.
 - `agents/*.md` — the orchestrator plus the seven roles in the table above.
 - `rune-settings.json` / `apply-rune-settings.py` — OpenCode Dev and stable
-  New navigation, project grouping and subagent sidebar layout
-  (`settings.v3.navigation`).
+  v2.6.4 New navigation layout: Sidebar mode, Manual sort, open tabs grouped
+  by project (`settings.v3.navigation`).
 - `verify-config.sh` — checks deployed copies, config, agents, model variants
   and the Dev/stable layout databases.
 
@@ -145,12 +145,16 @@ also links `~/.local/share/rune-opencode.stable/plugins/opencode-agent-lanes`
 reference setup, or `--plugin` to link only the runtime plugin; at least one
 action is required. See `./install.sh --help`.
 
-To apply the OpenCode Dev and stable sidebar/tab layout, close both apps first
-and run `python3 setup/opencode/apply-rune-settings.py` from the clone. It
-updates both existing channel databases; use `--channel dev|stable` to limit it
-to one or `--db <path>` for a single explicit database. The `navigation`
-settings (`experimentalEnabled`, project grouping, subagents) require OpenCode
-v2.6.2+ (PR #72118); older builds normalize those fields.
+To apply the OpenCode Dev and stable sidebar layout, close both apps first and
+run `python3 setup/opencode/apply-rune-settings.py` from the clone. It updates
+both existing channel databases; use `--channel dev|stable` to limit it to one
+or `--db <path>` for a single explicit database. The `navigation` settings
+(`sidebarSort`, `manualGroupBy`, `groupBy`, `rowActions`, `hideAction`, ...)
+require OpenCode v2.6.4+; v2.6.3 reverted the earlier #72118 schema and older
+builds normalize or ignore these fields. The v2.6.4 native sidebar groups open
+tabs by project in Manual sort (and groups Recent sessions by status), but it
+no longer shows child sessions; child lanes are shown in the plugin's
+**Lanes** and **Lane models** tabs.
 
 Restart OpenCode Dev and/or stable and approve **OpenCode Agent Lanes** under
 **Settings → Extensions → Plugins**. The first run asks, and any changed plugin
@@ -208,11 +212,11 @@ when the panel has no history.
   `POST /api/session/<lane>/compact` on Compact or Compact all.
 - Cache hit rate: `cache.read / (input + cache.read)` from each session's
   aggregate token totals; shown as `—` when no tokens are recorded.
-- Clipboard use is limited to clicking a lane (copies its `sessionID`).
+- No clipboard use; clicking a lane opens its session tab.
 - No file or config writes, no shell commands, no external network access.
 - Requires OpenCode Dev `0.0.0-dev-1469`+ or OpenCode stable `2.6.1`+ (older
   OpenCode (Rune) `0.0.0-dev-528`+; Rune plugin contract `1.15`). The shipped
-  navigation layout requires OpenCode v2.6.2+.
+  navigation layout requires OpenCode v2.6.4+.
 
 ## Repository layout
 

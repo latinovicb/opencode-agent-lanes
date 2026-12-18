@@ -9,29 +9,16 @@
     "tabGrouping": "project"
   },
   "navigation": {
-    "experimentalEnabled": true,
-    "seeded": true,
     "mode": "sessions",
-    "tabPosition": "top",
-    "groupBy": "project",
+    "sidebarSort": "manual",
+    "groupBy": "none",
+    "manualGroupBy": "project",
     "rowDetails": "compact",
-    "show": "all",
-    "showDays": 14,
     "showProject": false,
     "showServer": false,
+    "showTime": false,
     "rowActions": ["pin"],
-    "subagents": true,
-    "archived": false,
-    "runningAtBottom": false,
-    "autoArchive": "never"
-  },
-  "sidebar_view": {
-    "grouping": "project",
-    "ordering": "manual",
-    "show": {
-      "recent": true,
-      "subagents": true,
-      "serverLabels": true
-    }
+    "hideAction": "ask",
+    "subagents": false
   }
 }

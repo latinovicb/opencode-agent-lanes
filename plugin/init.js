@@ -124,7 +124,7 @@ function laneColor(agent) {
 module.exports = plugin.defineWindow((ctx) => {
     const Sessions = ctx.GetService("Sessions");
     const Server = ctx.GetService("Server");
-    const System = ctx.GetService("System");
+    const Tabs = ctx.GetService("Tabs");
     const Layout = ctx.GetService("Layout");
     const Toast = ctx.GetService("Toast");
     const changed = ctx.CreateSignal();
@@ -251,9 +251,9 @@ module.exports = plugin.defineWindow((ctx) => {
                             ui.row({ w: "full", gap: 8, align: "center" }, [
                                 ui.row(
                                     {
-                                        key: `copy-${lane.id}`,
+                                        key: `open-${lane.id}`,
                                         role: "button",
-                                        label: `${title} (${detail})`,
+                                        label: `Open ${title} (${detail})`,
                                         grow: 1,
                                         h: 30,
                                         px: 8,
@@ -264,7 +264,7 @@ module.exports = plugin.defineWindow((ctx) => {
                                         press: "surface-press",
                                         hoverGroup: true,
                                         onPress: view.Handler(() => {
-                                            System.CopyText(lane.id);
+                                            Tabs.Open({ sessionId: lane.id });
                                         }),
                                     },
                                     [
@@ -352,7 +352,7 @@ module.exports = plugin.defineWindow((ctx) => {
                         ]),
                     ]),
                     ui.row({ w: "full", gap: 8, align: "center" }, [
-                        ui.text("Click a lane to copy its sessionID.", { size: 11, color: "text-weak" }),
+                        ui.text("Click a lane to open it in a tab.", { size: 11, color: "text-weak" }),
                         ui.spacer(),
                         ui.button({
                             key: "compact-all",

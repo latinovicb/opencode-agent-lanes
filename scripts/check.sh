@@ -47,6 +47,8 @@ if manifest.get("contract") != "1.15":
     raise SystemExit("plugin contract is not 1.15")
 if manifest.get("entry") != "init.js":
     raise SystemExit("plugin entry is not init.js")
+if "server-write" not in (manifest.get("capabilities") or []):
+    raise SystemExit("plugin.toml must declare the server-write capability")
 
 changelog = Path("CHANGELOG.md").read_text()
 latest = re.search(r"^##\s+(\S+)", changelog, re.M)
@@ -68,30 +70,29 @@ if config.get("experimental", {}).get("subagent_depth") != 1:
 
 settings = json.loads(Path("setup/opencode/rune-settings.json").read_text())
 navigation = settings.get("navigation", {})
-for key, expected_value in (
-    ("experimentalEnabled", True),
-    ("seeded", True),
-    ("mode", "sessions"),
-    ("tabPosition", "top"),
-    ("groupBy", "project"),
-    ("rowDetails", "compact"),
-    ("show", "all"),
-    ("showDays", 14),
-    ("showProject", False),
-    ("showServer", False),
-    ("subagents", True),
-    ("archived", False),
-    ("runningAtBottom", False),
-    ("autoArchive", "never"),
-):
+expected_navigation = {
+    "mode": "sessions",
+    "sidebarSort": "manual",
+    "groupBy": "none",
+    "manualGroupBy": "project",
+    "rowDetails": "compact",
+    "showProject": False,
+    "showServer": False,
+    "showTime": False,
+    "rowActions": ["pin"],
+    "hideAction": "ask",
+    "subagents": False,
+}
+for key, expected_value in expected_navigation.items():
     if navigation.get(key) != expected_value:
         raise SystemExit(
             f"rune-settings navigation.{key} is {navigation.get(key)!r}, expected {expected_value!r}"
         )
-if navigation.get("rowActions") != ["pin"]:
-    raise SystemExit(f"rune-settings navigation.rowActions is {navigation.get('rowActions')!r}, expected ['pin']")
-if settings.get("sidebar_view", {}).get("show", {}).get("subagents") is not True:
-    raise SystemExit("rune-settings sidebar_view.show.subagents must be true")
+extra = sorted(set(navigation) - set(expected_navigation))
+if extra:
+    raise SystemExit(f"rune-settings navigation has unexpected keys: {extra}")
+if "sidebar_view" in settings:
+    raise SystemExit("rune-settings sidebar_view must be removed (legacy state)")
 
 for path in sorted(Path("setup/opencode/agents").glob("*.md")):
     text = path.read_text()
@@ -130,7 +131,24 @@ for path in map(pathlib.Path, sys.argv[1:]):
                 json.dumps(
                     {
                         "general": {"keep": "me"},
-                        "navigation": {"mode": "tabs", "groupBy": "none", "subagents": False, "legacy": 1},
+                        "navigation": {
+                            "experimentalEnabled": True,
+                            "seeded": True,
+                            "mode": "sessions",
+                            "tabPosition": "top",
+                            "groupBy": "project",
+                            "rowDetails": "compact",
+                            "show": "all",
+                            "showDays": 14,
+                            "showProject": False,
+                            "showServer": False,
+                            "rowActions": ["pin"],
+                            "subagents": True,
+                            "archived": False,
+                            "runningAtBottom": False,
+                            "autoArchive": "never",
+                            "legacy": 1,
+                        },
                     }
                 ),
                 0,
@@ -159,7 +177,25 @@ RUNE_DATA_HOME="$settings_tmp/dev" \
     || fail "apply-rune-settings.py did not update both channel databases"
 python3 - "$settings_tmp/dev/opencode.sqlite" "$settings_tmp/stable/opencode.sqlite" <<'PY'
 import glob, json, sqlite3, sys
+from pathlib import Path
 
+expected_navigation = json.loads(Path("setup/opencode/rune-settings.json").read_text())["navigation"]
+obsolete = {
+    "experimentalEnabled",
+    "seeded",
+    "show",
+    "showDays",
+    "tabPosition",
+    "autoArchive",
+    "archived",
+    "runningAtBottom",
+}
+legacy_view = {
+    "grouping": "none",
+    "ordering": "manual",
+    "show": {"recent": True, "subagents": False, "serverLabels": False},
+    "collapsed": {},
+}
 for path in sys.argv[1:]:
     connection = sqlite3.connect(path)
     settings = json.loads(
@@ -169,28 +205,26 @@ for path in sys.argv[1:]:
         ).fetchone()[0]
     )
     navigation = settings.get("navigation", {})
-    if (
-        navigation.get("experimentalEnabled") is not True
-        or navigation.get("groupBy") != "project"
-        or navigation.get("subagents") is not True
-    ):
-        raise SystemExit(f"{path}: navigation settings not applied: {navigation!r}")
-    if settings.get("general", {}).get("keep") != "me" or navigation.get("legacy") != 1:
-        raise SystemExit(f"{path}: existing settings were not preserved")
+    if navigation != expected_navigation:
+        raise SystemExit(f"{path}: navigation settings not replaced: {navigation!r}")
+    if obsolete.intersection(navigation):
+        raise SystemExit(f"{path}: obsolete navigation keys remain: {obsolete.intersection(navigation)!r}")
+    if settings.get("general", {}).get("keep") != "me":
+        raise SystemExit(f"{path}: existing general settings were not preserved")
     view = json.loads(
         connection.execute(
             "SELECT value FROM state WHERE name = ? AND key = ?",
             ("opencode.global.dat", "sidebar.view"),
         ).fetchone()[0]
     )
-    if view.get("show", {}).get("subagents") is not True:
-        raise SystemExit(f"{path}: sidebar_view.show.subagents not applied")
+    if view != legacy_view:
+        raise SystemExit(f"{path}: legacy sidebar.view row was modified: {view!r}")
     if not glob.glob(f"{path}.bak.*"):
         raise SystemExit(f"{path}: no backup was created")
 PY
 rm -rf "$settings_tmp"
 trap - EXIT
-pass "apply-rune-settings.py applies and preserves both channel databases"
+pass "apply-rune-settings.py applies v2.6.4 layout and preserves both channel databases"
 
 "$repo/setup/opencode/install.sh" --dry-run >/dev/null || fail "setup installer dry-run"
 pass "setup installer dry-run"
