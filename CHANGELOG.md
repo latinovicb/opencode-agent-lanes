@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.5 - 2026-12-18
+
+- Click a lane in the **Lanes** panel to open its child session in a tab via
+  `Tabs.Open` instead of copying its session ID.
+- Declare the `server-write` capability in `plugin.toml` so provider/model
+  switching and lane compaction requests are allowed.
+- Update the shipped sidebar layout to the OpenCode v2.6.4 schema
+  (`settings.v3.navigation`: manual sort, project grouping via
+  `manualGroupBy`, pin row action, hide action ask, subagents disabled) and
+  drop the legacy `sidebar_view` state; `apply-rune-settings.py` and
+  `verify-config.sh` now target v2.6.4.
+- Make the repository stable-channel only: remove OpenCode Dev paths,
+  `RUNE_DATA_HOME`, `opencode-dev` detection and `--channel`; `install.sh`
+  links only the stable plugin folder.
+- Re-approve the plugin in **Settings → Extensions → Plugins** after updating
+  because `plugin.toml` changed.
+
 ## 0.4.4 - 2026-12-17
 
 - Fix the Lanes and Lane models panels to read direct child lanes through
