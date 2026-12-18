@@ -3,7 +3,6 @@
 set -euo pipefail
 
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-data=${RUNE_DATA_HOME:-"${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode"}
 stable_data=${RUNE_STABLE_DATA_HOME:-"${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode.stable"}
 do_plugin=0
 do_setup=0
@@ -12,7 +11,7 @@ usage() {
     cat <<'EOF'
 Usage: ./install.sh --plugin | --setup | --all
 
-  --plugin   Link plugin/ into Rune's user plugin folder(s).
+  --plugin   Link plugin/ into Rune's stable user plugin folder.
   --setup    Copy setup/opencode/ into ~/.config/opencode.
   --all      Do both.
 
@@ -56,9 +55,6 @@ fi
 
 if [ "$do_plugin" -eq 1 ]; then
     printf -- '── plugin\n'
-    link_plugin "$data"
-    if [ -d "$stable_data" ] || [ -n "${RUNE_STABLE_DATA_HOME:-}" ]; then
-        link_plugin "$stable_data"
-    fi
-    printf 'restart OpenCode Dev and stable and approve OpenCode Agent Lanes under Settings -> Extensions -> Plugins\n'
+    link_plugin "$stable_data"
+    printf 'restart OpenCode stable and approve OpenCode Agent Lanes under Settings -> Extensions -> Plugins\n'
 fi

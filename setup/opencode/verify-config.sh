@@ -3,7 +3,7 @@
 #
 # Deployment is copy-based: run install.sh --setup after editing here. This script
 # fails if a deployed file is missing, still a symlink, or differs from source.
-# It checks the OpenCode Dev and stable channel layout databases when present.
+# It checks the OpenCode stable layout database when present.
 #
 #   ./setup/opencode/verify-config.sh           # copies, config, agents, models, layout
 #   ./setup/opencode/verify-config.sh --smoke   # also spawn one verifier child
@@ -234,14 +234,14 @@ for model_id in ("deepseek-v4.1-flash",):
 print("PASS: the role model is available with the max variant")
 PY
 
-verify_channel_settings() {
-    local channel=$1 label=$2 data_dir=$3
+verify_stable_settings() {
+    local data_dir=$1 label="stable"
     local db="$data_dir/opencode.sqlite"
     if [ ! -f "$db" ]; then
         printf 'INFO: OpenCode %s database not found at %s; skipping layout check\n' "$label" "$db"
         return 0
     fi
-    local snapshot="$workdir/${channel}-snapshot"
+    local snapshot="$workdir/${label}-snapshot"
     mkdir -p "$snapshot"
     local snapshot_ok=1
     cp -f "$db" "$snapshot/opencode.sqlite" 2>/dev/null || snapshot_ok=0
@@ -307,10 +307,8 @@ print(f"PASS: OpenCode {label} v2.6.4 navigation layout is applied")
 PY
 }
 
-rune_data=${RUNE_DATA_HOME:-"${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode"}
 rune_stable_data=${RUNE_STABLE_DATA_HOME:-"${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode.stable"}
-verify_channel_settings dev "Dev" "$rune_data"
-verify_channel_settings stable "stable" "$rune_stable_data"
+verify_stable_settings "$rune_stable_data"
 
 if [ "$smoke" -eq 1 ]; then
     verifier_ref=$(awk -F': ' '/^model:/{print $2; exit}' "$setup/agents/verifier.md")

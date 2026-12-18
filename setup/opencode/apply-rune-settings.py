@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""Apply the repo's OpenCode Dev/stable (Rune) UI settings to their SQLite state.
+"""Apply the repo's OpenCode stable (Rune) UI settings to its SQLite state.
 
-OpenCode Dev and stable store preferences in
-`<data>/rune-opencode/opencode.sqlite` and
-`<data>/rune-opencode.stable/opencode.sqlite` (honoring `RUNE_DATA_HOME`,
+OpenCode stable stores preferences in
+`<data>/rune-opencode.stable/opencode.sqlite` (honoring
 `RUNE_STABLE_DATA_HOME` and `XDG_DATA_HOME`) under the `state` table row
 `opencode.global.dat` / `settings.v3`. There is no JSON config file; run this
-while OpenCode Dev and stable are closed after deploying the OpenCode setup.
+while OpenCode stable is closed after deploying the OpenCode setup.
 
 The repo's `navigation` object replaces the stored one so obsolete
 #72118-era keys are removed; other sections merge recursively, preserving
 unknown keys. The database is backed up before the first write. If OpenCode
-Dev or stable is running, restart it afterwards so the window reloads the
-stored settings.
+stable is running, restart it afterwards so the window reloads the stored
+settings.
 """
 
 from __future__ import annotations
@@ -28,12 +27,11 @@ import time
 ROW_NAME = "opencode.global.dat"
 ROW_KEY = "settings.v3"
 NAVIGATION_KEY = "navigation"
-RUNE_PROCESS_NAMES = {"opencode", "opencode-dev", "opencode-rune"}
-CHANNEL_LABELS = {"dev": "OpenCode Dev", "stable": "OpenCode stable"}
+RUNE_PROCESS_NAMES = {"opencode", "opencode-rune"}
 
 
 def rune_running() -> list[str]:
-    """Processes while an OpenCode Dev/stable Rune window is alive; it rewrites state on save."""
+    """Processes while an OpenCode stable Rune window is alive; it rewrites state on save."""
     proc = pathlib.Path("/proc")
     if not proc.is_dir():
         return []
@@ -48,14 +46,10 @@ def rune_running() -> list[str]:
     return sorted(found)
 
 
-def channel_db_paths() -> dict[str, pathlib.Path]:
+def stable_db_path() -> pathlib.Path:
     xdg_data = os.environ.get("XDG_DATA_HOME") or pathlib.Path.home() / ".local" / "share"
-    dev_data = os.environ.get("RUNE_DATA_HOME") or pathlib.Path(xdg_data) / "rune-opencode"
     stable_data = os.environ.get("RUNE_STABLE_DATA_HOME") or pathlib.Path(xdg_data) / "rune-opencode.stable"
-    return {
-        "dev": pathlib.Path(dev_data) / "opencode.sqlite",
-        "stable": pathlib.Path(stable_data) / "opencode.sqlite",
-    }
+    return pathlib.Path(stable_data) / "opencode.sqlite"
 
 
 def merge(target: dict, updates: dict) -> list[str]:
@@ -118,7 +112,7 @@ def apply_db(label: str, db: pathlib.Path, updates: dict) -> tuple[int, bool]:
             )
     except sqlite3.Error as error:
         print(f"cannot update {label} settings: {error}", file=sys.stderr)
-        print("close OpenCode Dev and OpenCode stable and re-run this script if the database is locked", file=sys.stderr)
+        print("close OpenCode stable and re-run this script if the database is locked", file=sys.stderr)
         return 2, False
     finally:
         connection.close()
@@ -133,13 +127,7 @@ def main() -> int:
         "--db",
         type=pathlib.Path,
         default=None,
-        help="apply to one explicit SQLite database instead of the channel paths",
-    )
-    parser.add_argument(
-        "--channel",
-        choices=("dev", "stable", "all"),
-        default="all",
-        help="which OpenCode channel's UI database to update (default: all existing)",
+        help="apply to one explicit SQLite database instead of the stable data path",
     )
     parser.add_argument(
         "--settings",
@@ -149,7 +137,7 @@ def main() -> int:
     parser.add_argument(
         "--force",
         action="store_true",
-        help="write even when an OpenCode Dev/stable window is running (for tests)",
+        help="write even when an OpenCode stable window is running (for tests)",
     )
     args = parser.parse_args()
 
@@ -157,40 +145,21 @@ def main() -> int:
         print(f"missing settings file: {args.settings}", file=sys.stderr)
         return 2
 
-    targets: list[tuple[str, pathlib.Path]] = []
-    if args.db is not None:
-        label = CHANNEL_LABELS.get(args.channel, "OpenCode")
-        if not args.db.is_file():
-            print(
-                f"skipped {label} settings: {args.db} does not exist; launch {label} once, then re-run this script",
-                file=sys.stderr,
-            )
-            return 2
-        targets.append((label, args.db))
-    else:
-        paths = channel_db_paths()
-        channels = ("dev", "stable") if args.channel == "all" else (args.channel,)
-        for channel in channels:
-            label = CHANNEL_LABELS[channel]
-            db = paths[channel]
-            if db.is_file():
-                targets.append((label, db))
-            else:
-                print(
-                    f"skipped {label} settings: {db} does not exist; launch {label} once, then re-run this script",
-                    file=sys.stderr,
-                )
-        if not targets:
-            return 2
+    label = "OpenCode stable"
+    db = args.db if args.db is not None else stable_db_path()
+    if not db.is_file():
+        print(
+            f"skipped {label} settings: {db} does not exist; launch {label} once, then re-run this script",
+            file=sys.stderr,
+        )
+        return 2
 
     if not args.force:
         running = rune_running()
         if running:
             print(
-                "OpenCode Dev or OpenCode stable is running "
-                f"({', '.join(running)}) and will overwrite the database on its next save; "
-                "close OpenCode Dev and OpenCode stable, then re-run this script "
-                "(or set the layout in Settings)",
+                f"{label} is running ({', '.join(running)}) and will overwrite the database on its next save; "
+                f"close {label}, then re-run this script (or set the layout in Settings)",
                 file=sys.stderr,
             )
             return 3
@@ -200,16 +169,10 @@ def main() -> int:
         print(f"missing navigation object in settings file: {args.settings}", file=sys.stderr)
         return 2
 
-    result = 0
-    updated_any = False
-    for label, db in targets:
-        code, updated = apply_db(label, db, updates)
-        updated_any = updated_any or updated
-        if code != 0 and result == 0:
-            result = code
-    if updated_any:
-        print("restart OpenCode Dev and/or OpenCode stable if open so the window reloads them")
-    return result
+    code, updated = apply_db(label, db, updates)
+    if updated:
+        print(f"restart {label} if open so the window reloads them")
+    return code
 
 
 if __name__ == "__main__":

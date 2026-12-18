@@ -115,7 +115,7 @@ pass "apply-rune-settings.py syntax"
 
 settings_tmp=$(mktemp -d)
 trap 'rm -rf "$settings_tmp"' EXIT
-python3 - "$settings_tmp/dev/opencode.sqlite" "$settings_tmp/stable/opencode.sqlite" <<'PY'
+python3 - "$settings_tmp/stable/opencode.sqlite" <<'PY'
 import json, pathlib, sqlite3, sys
 
 for path in map(pathlib.Path, sys.argv[1:]):
@@ -171,11 +171,10 @@ for path in map(pathlib.Path, sys.argv[1:]):
     connection.commit()
     connection.close()
 PY
-RUNE_DATA_HOME="$settings_tmp/dev" \
-    RUNE_STABLE_DATA_HOME="$settings_tmp/stable" \
+RUNE_STABLE_DATA_HOME="$settings_tmp/stable" \
     python3 setup/opencode/apply-rune-settings.py --force >/dev/null \
-    || fail "apply-rune-settings.py did not update both channel databases"
-python3 - "$settings_tmp/dev/opencode.sqlite" "$settings_tmp/stable/opencode.sqlite" <<'PY'
+    || fail "apply-rune-settings.py did not update the stable database"
+python3 - "$settings_tmp/stable/opencode.sqlite" <<'PY'
 import glob, json, sqlite3, sys
 from pathlib import Path
 
@@ -224,7 +223,7 @@ for path in sys.argv[1:]:
 PY
 rm -rf "$settings_tmp"
 trap - EXIT
-pass "apply-rune-settings.py applies v2.6.4 layout and preserves both channel databases"
+pass "apply-rune-settings.py applies v2.6.4 layout and preserves the stable database"
 
 "$repo/setup/opencode/install.sh" --dry-run >/dev/null || fail "setup installer dry-run"
 pass "setup installer dry-run"
@@ -236,11 +235,9 @@ fi
 install_tmp=$(mktemp -d)
 trap 'rm -rf "$install_tmp"' EXIT
 HOME="$install_tmp/home" \
-    RUNE_DATA_HOME="$install_tmp/rune" \
     RUNE_STABLE_DATA_HOME="$install_tmp/rune-stable" \
     OPENCODE_CONFIG_HOME="$install_tmp/opencode" \
     "$repo/install.sh" --all >/dev/null || fail "install.sh --all"
-[ -L "$install_tmp/rune/plugins/opencode-agent-lanes" ] || fail "plugin link missing"
 [ -L "$install_tmp/rune-stable/plugins/opencode-agent-lanes" ] || fail "stable plugin link missing"
 [ -f "$install_tmp/opencode/AGENTS.md" ] || fail "AGENTS.md copy missing"
 [ -f "$install_tmp/opencode/agents/verifier.md" ] || fail "agent copy missing"
