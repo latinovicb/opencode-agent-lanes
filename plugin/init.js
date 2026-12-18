@@ -137,6 +137,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const compactBusy = new Map();
     const compactErrors = new Map();
     let compactAllBusy = false;
+    let applyAllBusy = false;
 
     async function requestCompaction(lane) {
         try {
@@ -581,7 +582,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     }
 
                     const laneBusy = busy.get(lane.id) === true;
-                    const editable = writable && !laneBusy;
+                    const editable = writable && !laneBusy && !applyAllBusy;
                     const role = String(lane.agent || "?");
                     const title = lane.title && lane.title.length > 0 ? lane.title : lane.id;
                     const roleDefault = agentDefaults.get(role);
@@ -821,6 +822,126 @@ module.exports = plugin.defineWindow((ctx) => {
                                         Toast.Error("Lane model undo failed", message);
                                     } finally {
                                         busy.delete(lane.id);
+                                        changed.Fire();
+                                    }
+                                }),
+                            }),
+                            ui.button({
+                                text: applyAllBusy ? "Applying to all…" : "Apply to all",
+                                help: "Set every lane to this provider, model and effort",
+                                disabled:
+                                    !writable ||
+                                    applyAllBusy ||
+                                    laneBusy ||
+                                    lanes.length === 0 ||
+                                    draft.model === "",
+                                loading: applyAllBusy,
+                                onPress: view.Handler(async () => {
+                                    if (
+                                        !Server.CanWrite() ||
+                                        applyAllBusy ||
+                                        busy.get(lane.id) === true ||
+                                        lanes.length === 0 ||
+                                        draft.model === ""
+                                    ) {
+                                        return;
+                                    }
+                                    const body = {
+                                        model: {
+                                            id: draft.model,
+                                            providerID: draft.provider,
+                                        },
+                                    };
+                                    if (draft.variant !== "") {
+                                        body.model.variant = draft.variant;
+                                    }
+                                    const targetKey = actualModelKey({
+                                        providerID: draft.provider,
+                                        id: draft.model,
+                                        variant: draft.variant,
+                                    });
+                                    const targets = lanes.filter(
+                                        (item) => actualModelKey(item.model) !== targetKey
+                                    );
+                                    if (targets.length === 0) {
+                                        Toast.Success(
+                                            "Lane models unchanged",
+                                            `${modelRef(body.model)} is already set on every lane`
+                                        );
+                                        return;
+                                    }
+                                    applyAllBusy = true;
+                                    for (const item of targets) {
+                                        busy.set(item.id, true);
+                                        errors.delete(item.id);
+                                    }
+                                    changed.Fire();
+                                    const previous = new Map(
+                                        targets.map((item) => [
+                                            item.id,
+                                            item.model
+                                                ? {
+                                                      providerID: item.model.providerID,
+                                                      id: item.model.id,
+                                                      variant: normalizeVariant(item.model.variant),
+                                                  }
+                                                : null,
+                                        ])
+                                    );
+                                    try {
+                                        const results = await Promise.all(
+                                            targets.map(async (item) => {
+                                                try {
+                                                    const response = await Server.RequestAsync(
+                                                        "POST",
+                                                        `/api/session/${item.id}/model`,
+                                                        body
+                                                    );
+                                                    if (response && response.ok) {
+                                                        const prev = previous.get(item.id);
+                                                        if (prev && actualModelKey(prev) !== targetKey) {
+                                                            history.set(item.id, prev);
+                                                        }
+                                                        drafts.delete(item.id);
+                                                        return "";
+                                                    }
+                                                    const message = responseMessage(response);
+                                                    errors.set(item.id, message);
+                                                    return message;
+                                                } catch (error) {
+                                                    const message = String(error);
+                                                    errors.set(item.id, message);
+                                                    return message;
+                                                }
+                                            })
+                                        );
+                                        const succeeded = results.filter((message) => message === "").length;
+                                        const failed = results.length - succeeded;
+                                        const firstError = results.find((message) => message !== "") || "";
+                                        if (succeeded > 0) {
+                                            Server.Invalidate("/api/session");
+                                        }
+                                        if (failed === 0) {
+                                            Toast.Success(
+                                                "All lane models updated",
+                                                `${succeeded} ${succeeded === 1 ? "lane" : "lanes"} · ${modelRef(body.model)}`
+                                            );
+                                        } else if (succeeded === 0) {
+                                            Toast.Error(
+                                                "Lane model update failed",
+                                                `${failed} ${failed === 1 ? "lane" : "lanes"}${firstError ? `: ${firstError}` : ""}`
+                                            );
+                                        } else {
+                                            Toast.Error(
+                                                "Lane models partially updated",
+                                                `${succeeded} updated, ${failed} failed${firstError ? `: ${firstError}` : ""}`
+                                            );
+                                        }
+                                    } finally {
+                                        applyAllBusy = false;
+                                        for (const item of targets) {
+                                            busy.delete(item.id);
+                                        }
                                         changed.Fire();
                                     }
                                 }),

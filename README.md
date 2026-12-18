@@ -10,13 +10,14 @@ The plugin shows:
 - every direct child lane's **role** (`agent`), **model** and title,
 - the shipped **lane contract** and **reference role cast**,
 - a **Lane models** tab with colored lane chips and provider, model and effort
-  selectors,
+  selectors, plus **Apply to all** to set every lane to one model,
 - **Compact** per lane and **Compact all** actions to queue a context
   compaction.
 
 Clicking a lane opens it in a tab; **Compact** queues a context
 compaction for one lane, **Compact all** for every direct child lane, and the
-Lane models tab can switch that lane's provider/model/effort.
+Lane models tab can switch one lane's provider/model/effort or apply one choice
+to every lane.
 
 ## What it reads and writes
 
@@ -33,7 +34,8 @@ It reads the local OpenCode server:
 It makes two kinds of write request:
 
 - `POST /api/session/<lane>/model` with the chosen provider, model and variant
-  when you press **Apply** in the Lane models tab;
+  when you press **Apply** (one lane) or **Apply to all** (every direct child
+  lane) in the Lane models tab;
 - `POST /api/session/<lane>/compact` with `{}` (the API's default `steer`
   delivery) when you press **Compact** or **Compact all** in the Lanes tab.
 

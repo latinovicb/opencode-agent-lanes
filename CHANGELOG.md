@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.6 - 2026-12-18
+
+- Add **Apply to all** in the Lane models tab: sets every direct child lane to
+  the selected provider, model and effort with one action.
+- Each lane keeps its own previous model in history, so per-lane Undo still
+  restores it; failures are reported per lane and summarized in a toast.
+- No new endpoints or capabilities: it uses the existing
+  `POST /api/session/<lane>/model` write.
+
 ## 0.4.5 - 2026-12-18
 
 - Click a lane in the **Lanes** panel to open its child session in a tab via

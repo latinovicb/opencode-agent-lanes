@@ -125,6 +125,9 @@ read.
 - Undo first discards unapplied changes. With no pending changes it switches
   back to the model recorded before the last Apply, or to the role's configured
   default when no history exists.
+- **Apply to all** sends the same model switch for every direct child lane. Each
+  lane records its own previous model, so Undo remains per lane; failures are
+  kept per lane and summarized in a toast.
 
 ## 11. Lane compaction
 
