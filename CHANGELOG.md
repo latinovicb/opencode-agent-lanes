@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.8 - 2026-12-20
+
+- Rename the Lanes metric label "Parent cache hit" to "Cache-hit".
+- **Apply to all** now also switches the routed parent orchestrator, not only
+  the direct child lanes; the parent is skipped when already on the target.
+- No new endpoints or capabilities: still only
+  \`POST /api/session/<id>/model\`.
+
 ## 0.4.7 - 2026-12-18
 
 - Add **Apply to all** in the Lane models tab: sets every direct child lane to

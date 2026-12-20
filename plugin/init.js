@@ -342,7 +342,7 @@ module.exports = plugin.defineWindow((ctx) => {
                             }),
                         ]),
                         ui.col({ grow: 1, gap: 3 }, [
-                            ui.text("Parent cache hit", { size: 11, color: "text-weak" }),
+                            ui.text("Cache-hit", { size: 11, color: "text-weak" }),
                             ui.metric({
                                 value: parentRate || 0,
                                 text: rateLabel(parentRate),
@@ -450,9 +450,12 @@ module.exports = plugin.defineWindow((ctx) => {
                 sid === ""
                     ? null
                     : Server.Resource(`/api/session?parentID=${Server.EncodeUri(sid)}&limit=1000`, version);
+            const parentResource = sid === "" ? null : Server.Resource(`/api/session/${Server.EncodeUri(sid)}`, version);
             const catalog = Server.Resource("/api/model", version);
             const agents = Server.Resource("/api/agent", version);
-            const memoVersion = `${version}:${childrenResource ? childrenResource.generation : 0}:${catalog.generation}:${agents.generation}`;
+            const memoVersion = `${version}:${childrenResource ? childrenResource.generation : 0}:${
+                parentResource ? parentResource.generation : 0
+            }:${catalog.generation}:${agents.generation}`;
 
             return view.Memo("lane-models", memoVersion, () => {
                 if (sid === "") {
@@ -472,6 +475,8 @@ module.exports = plugin.defineWindow((ctx) => {
                     const bt = (b.time && b.time.updated) || 0;
                     return bt - at;
                 });
+                const parent =
+                    parentResource && parentResource.json && parentResource.json.data ? parentResource.json.data : null;
 
                 const providers = [];
                 const byProvider = new Map();
@@ -828,7 +833,7 @@ module.exports = plugin.defineWindow((ctx) => {
                             }),
                             ui.button({
                                 text: applyAllBusy ? "Applying to all…" : "Apply to all",
-                                help: "Set every lane to this provider, model and effort",
+                                help: "Set every lane and the parent orchestrator to this provider, model and effort",
                                 disabled:
                                     !writable ||
                                     applyAllBusy ||
@@ -860,13 +865,19 @@ module.exports = plugin.defineWindow((ctx) => {
                                         id: draft.model,
                                         variant: draft.variant,
                                     });
-                                    const targets = lanes.filter(
-                                        (item) => actualModelKey(item.model) !== targetKey
-                                    );
+                                    const targets = [];
+                                    if (parent && actualModelKey(parent.model) !== targetKey) {
+                                        targets.push(parent);
+                                    }
+                                    for (const item of lanes) {
+                                        if (actualModelKey(item.model) !== targetKey) {
+                                            targets.push(item);
+                                        }
+                                    }
                                     if (targets.length === 0) {
                                         Toast.Success(
                                             "Lane models unchanged",
-                                            `${modelRef(body.model)} is already set on every lane`
+                                            `${modelRef(body.model)} is already set on every lane and the parent`
                                         );
                                         return;
                                     }
@@ -923,13 +934,13 @@ module.exports = plugin.defineWindow((ctx) => {
                                         }
                                         if (failed === 0) {
                                             Toast.Success(
-                                                "All lane models updated",
-                                                `${succeeded} ${succeeded === 1 ? "lane" : "lanes"} · ${modelRef(body.model)}`
+                                                "Lane models updated",
+                                                `${succeeded} ${succeeded === 1 ? "session" : "sessions"} · ${modelRef(body.model)}`
                                             );
                                         } else if (succeeded === 0) {
                                             Toast.Error(
                                                 "Lane model update failed",
-                                                `${failed} ${failed === 1 ? "lane" : "lanes"}${firstError ? `: ${firstError}` : ""}`
+                                                `${failed} ${failed === 1 ? "session" : "sessions"}${firstError ? `: ${firstError}` : ""}`
                                             );
                                         } else {
                                             Toast.Error(

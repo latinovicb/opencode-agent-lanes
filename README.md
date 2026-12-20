@@ -6,18 +6,19 @@ role's long-lived child session (`parentID` = the routed session), not a task.
 The plugin shows:
 
 - the routed parent's **lane count**,
-- the parent's **cache hit rate** and each lane's cache hit rate,
+- the parent's **Cache-hit** rate and each lane's cache hit rate,
 - every direct child lane's **role** (`agent`), **model** and title,
 - the shipped **lane contract** and **reference role cast**,
 - a **Lane models** tab with colored lane chips and provider, model and effort
-  selectors, plus **Apply to all** to set every lane to one model,
+  selectors, plus **Apply to all** to set every lane and the parent orchestrator
+  to one model,
 - **Compact** per lane and **Compact all** actions to queue a context
   compaction.
 
 Clicking a lane opens it in a tab; **Compact** queues a context
 compaction for one lane, **Compact all** for every direct child lane, and the
 Lane models tab can switch one lane's provider/model/effort or apply one choice
-to every lane.
+to every lane and the parent orchestrator.
 
 ## What it reads and writes
 
@@ -35,7 +36,7 @@ It makes two kinds of write request:
 
 - `POST /api/session/<lane>/model` with the chosen provider, model and variant
   when you press **Apply** (one lane) or **Apply to all** (every direct child
-  lane) in the Lane models tab;
+  lane and the parent orchestrator) in the Lane models tab;
 - `POST /api/session/<lane>/compact` with `{}` (the API's default `steer`
   delivery) when you press **Compact** or **Compact all** in the Lanes tab.
 

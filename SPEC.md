@@ -99,7 +99,7 @@ read.
 
 ## 9. Dashboard
 
-- **Lanes** tab / /lanes: lane count, parent cache hit, per-lane cache hit,
+- **Lanes** tab / /lanes: lane count, the parent's **Cache-hit** metric, per-lane cache hit,
   and the lane list. Each lane has a stable color dot, a **Compact** button,
   and clicking the lane opens it in a tab. **Compact all** queues a
   compaction for every direct child lane.
@@ -125,7 +125,8 @@ read.
 - Undo first discards unapplied changes. With no pending changes it switches
   back to the model recorded before the last Apply, or to the role's configured
   default when no history exists.
-- **Apply to all** sends the same model switch for every direct child lane. Each
+- **Apply to all** sends the same model switch for every direct child lane and
+  the routed parent orchestrator. Lanes already on the target are skipped. Each
   lane records its own previous model, so Undo remains per lane; failures are
   kept per lane and summarized in a toast.
 
