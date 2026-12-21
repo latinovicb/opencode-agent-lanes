@@ -108,9 +108,11 @@ read.
   lane's session model switch. Undo discards pending selections, or restores
   the previous/role-default model.
 - **Lane spec** tab / /lane-spec: this contract.
-- Side effects: no spawn, prompt, interrupt or delete; no config or file
-  writes. Writes are `POST /api/session/<lane>/model` on model Apply and
-  `POST /api/session/<lane>/compact` on Compact or Compact all.
+- Side effects: no spawn, interrupt or delete; no config or file writes. Writes are
+  `POST /api/session/<lane>/model` on model Apply,
+  `POST /api/session/<lane>/compact` on Compact or Compact all, and one queued
+  `POST /api/session/<routed>/synthetic` reminder (`resume: false`) when the
+  routed session's model changes.
 
 ## 10. Per-lane model selection
 

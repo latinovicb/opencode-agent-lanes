@@ -33,4 +33,6 @@ delta brief. A call without `sessionID` creates a new lane and is only for a
 deliberate parallel split — say why in one line. Never spawn a fresh child when
 an existing lane fits. Verify finished work with the `verifier` role and
 synthesize results here — conclusions and paths, not logs. The global AGENTS.md
-is the full contract.
+is the full contract. A model switch is not a reset: your tools, permissions
+and this contract still apply; if a switch notice leaves you unsure, re-read
+AGENTS.md before continuing.

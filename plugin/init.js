@@ -1,8 +1,9 @@
 // OpenCode Agent Lanes: the routed parent's subagent lanes, their cache hit rates,
 // the reusable-context contract, per-lane provider/model/effort switching, and
 // lane compaction. It reads lanes through the local OpenCode API, switches a
-// lane's model, and queues lane compaction; nothing is spawned, prompted,
-// interrupted or deleted.
+// lane's model, queues lane compaction, and queues one instruction reminder
+// when the routed session's model changes; nothing is spawned, interrupted or
+// deleted.
 //
 // Rune 0.0.0-dev-528+ runs Psychoscript JS plugins (contract 1.15); the previous
 // Luau host is gone. This file is the port of init.luau.
@@ -157,6 +158,27 @@ module.exports = plugin.defineWindow((ctx) => {
 
     Sessions.Changed.Connect(() => changed.Fire());
     Sessions.RoutedChanged.Connect(() => changed.Fire());
+
+    const MODEL_SWITCH_REMINDER =
+        "The model for this session was switched. Your instructions, tools and skills are unchanged: " +
+        "re-read AGENTS.md and your agent's .md if you are unsure, and load the skills you need with the skill tool.";
+
+    Server.OnEvent("session.model.selected").Connect((event) => {
+        const sessionID = event && event.data && event.data.sessionID;
+        if (!sessionID || !Server.CanWrite()) {
+            return;
+        }
+        const routed = Sessions.Routed();
+        if (!routed || routed.id !== sessionID) {
+            return;
+        }
+        Server.RequestAsync("POST", `/api/session/${Server.EncodeUri(sessionID)}/synthetic`, {
+            text: MODEL_SWITCH_REMINDER,
+            description: "Model switched — instruction reminder",
+            delivery: "queue",
+            resume: false,
+        }).catch(() => {});
+    });
 
     ctx.AddCommand({
         id: "open",

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.9 - 2026-12-21
+
+- On `session.model.selected` for the routed session, queue one
+  `POST /api/session/<routed>/synthetic` reminder (`resume: false`, `queue`
+  delivery) that the model switch changed neither instructions nor tools, and
+  to re-read `AGENTS.md` / the agent `.md` and load needed skills.
+
 ## 0.4.8 - 2026-12-20
 
 - Rename the Lanes metric label "Parent cache hit" to "Cache-hit".

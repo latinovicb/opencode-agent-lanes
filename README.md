@@ -32,15 +32,19 @@ It reads the local OpenCode server:
   variants;
 - `GET /api/agent` for each role's configured default model, used by Undo.
 
-It makes two kinds of write request:
+It makes three kinds of write request:
 
 - `POST /api/session/<lane>/model` with the chosen provider, model and variant
   when you press **Apply** (one lane) or **Apply to all** (every direct child
   lane and the parent orchestrator) in the Lane models tab;
 - `POST /api/session/<lane>/compact` with `{}` (the API's default `steer`
-  delivery) when you press **Compact** or **Compact all** in the Lanes tab.
+  delivery) when you press **Compact** or **Compact all** in the Lanes tab;
+- `POST /api/session/<routed>/synthetic` with `resume: false` and `queue`
+  delivery when the routed session's model changes: one reminder that the
+  instructions are unchanged and to re-read `AGENTS.md` and load needed skills,
+  delivered at the next prompt.
 
-Those are the only writes. It does **not** spawn, prompt, interrupt or delete
+Those are the only writes. It does **not** spawn, interrupt or delete
 sessions, write config or files, run shell commands, or make external network
 requests. It also does not install or edit the reference setup; the
 `setup/opencode` files are separate and optional.
@@ -207,7 +211,9 @@ when the panel has no history.
 - Reads `GET /api/session?parentID=<sid>&limit=1000`, `GET /api/session/<sid>`,
   `GET /api/model` and `GET /api/agent` from the local OpenCode server.
 - Writes only `POST /api/session/<lane>/model` on Apply and
-  `POST /api/session/<lane>/compact` on Compact or Compact all.
+  `POST /api/session/<lane>/compact` on Compact or Compact all, plus one queued
+  `POST /api/session/<routed>/synthetic` reminder (`resume: false`) when the
+  routed session's model changes.
 - Cache hit rate: `cache.read / (input + cache.read)` from each session's
   aggregate token totals; shown as `—` when no tokens are recorded.
 - No clipboard use; clicking a lane opens its session tab.

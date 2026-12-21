@@ -44,6 +44,14 @@ answer with nothing else. Treat `?` as "orient me", not as a question. The
 automatic version above applies only when the request is open-ended or the
 repository is new to the session.
 
+## Model and agent switches
+
+A switch notice (`model-switched`, `agent-switched`) changes neither your tools
+nor your instructions: the session, its history, skills and agent files stay. Do
+not treat it as a reset. If a switch leaves you unsure what is available,
+re-read this file and the active agent's `.md` before acting, and keep delegating
+through the `subagent` tool when the work warrants a lane.
+
 ## Parallelism ladder — take the lowest rung that fits
 
 1. **Inline parallel tool calls.** Independent reads, greps, builds, fetches,
