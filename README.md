@@ -125,11 +125,15 @@ automatically. The Lane spec tab keeps showing the shipped catalog above.
 - `verify-config.sh` — checks deployed copies, config, agents, model variants
   and the stable layout database.
 
-`./install.sh --setup` (or `--all`) copies `AGENTS.md`, `opencode.jsonc` and
-`agents/*.md` into `~/.config/opencode`; `rune-settings.json`,
+`./install.sh --setup` (or `--all`) copies missing `AGENTS.md`,
+`opencode.jsonc` and `agents/*.md` into `~/.config/opencode` and leaves
+identical files alone; existing differing files, symlinks and extra agents are
+kept by default. `--force` backs up differing files and symlinks to
+`<path>.bak.<timestamp>` and replaces them; `rune-settings.json`,
 `apply-rune-settings.py` and `verify-config.sh` stay in this repo and are run
-separately. The verifier rejects symlinks; after editing any of these files,
-run the installer again. See [`setup/README.md`](setup/README.md).
+separately. The verifier requires exact copies and rejects symlinks; after
+editing any of these files, rerun the installer (with `--force` to replace kept
+files). See [`setup/README.md`](setup/README.md).
 
 ## Install
 
@@ -143,11 +147,14 @@ From a clone:
     cd opencode-agent-lanes
     ./install.sh --all
 
-`--all` copies the reference setup into `~/.config/opencode` and links `plugin/`
-to `~/.local/share/rune-opencode.stable/plugins/opencode-agent-lanes`
+`--all` copies missing and identical reference setup files into
+`~/.config/opencode` (keeping differing files, symlinks and extra agents; add
+`--force` to back them up and replace them) and links `plugin/` to
+`~/.local/share/rune-opencode.stable/plugins/opencode-agent-lanes`
 (`RUNE_STABLE_DATA_HOME` overrides that path). Use `--setup` to deploy only the
 reference setup, or `--plugin` to link only the runtime plugin; at least one
-action is required. See `./install.sh --help`.
+action is required, and `--force` requires `--setup` or `--all`. See
+`./install.sh --help`.
 
 To apply the OpenCode stable sidebar layout, close OpenCode stable first and
 run `python3 setup/opencode/apply-rune-settings.py` from the clone. It updates
@@ -166,8 +173,8 @@ file asks again.
 
 The runtime plugin is the `plugin/` folder. `--plugin` links only that
 folder, so README, `SPEC.md` and `setup/` changes do not invalidate the app's
-trust hash. `--setup` deploys copies, so re-run it after editing the reference
-files.
+trust hash. `--setup` deploys copies non-destructively (use `--force` to back up
+and replace kept files), so re-run it after editing the reference files.
 
 To install a copy instead:
 

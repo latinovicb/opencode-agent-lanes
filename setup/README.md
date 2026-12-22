@@ -14,17 +14,23 @@ These are the applied OpenCode lane files that the dashboard describes:
 
 ## Install into ~/.config/opencode
 
-Run the installer. It copies the policy, config and agents; the live files are
-not symlinks, so editing this repo does not change OpenCode until you reinstall:
+Run the installer. It copies missing policy, config and agent files and leaves
+identical copies alone. By default it also keeps existing differing files and
+symlinks (including broken ones), plus extra agent files not in this repo, so
+editing this repo does not change OpenCode until you reinstall:
 
     # from the repository root
     ./install.sh --setup
     ./setup/opencode/verify-config.sh
     ./setup/opencode/verify-config.sh --smoke
 
-From this directory, `./opencode/install.sh` is the low-level copy step.
-After any edit here, re-run the installer. The verifier fails if a deployed
-file differs from its source or is still a symlink.
+Pass `--force` (or `./install.sh --all --force`) to back up differing files and
+symlinks to `<path>.bak.<timestamp>` and replace them with reference copies;
+directories are never replaced and extra agents are always kept. From this
+directory, `./opencode/install.sh` is the low-level step and also accepts
+`--dry-run`. After any edit here, re-run the installer. The verifier requires
+exact reference copies and fails if a deployed file differs from its source or
+is a symlink, hinting at `install.sh --setup --force`.
 
 Merge `opencode.jsonc` with any existing machine-local config; the MCP settings
 in `~/.config/opencode/opencode.json` are a separate document.

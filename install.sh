@@ -6,14 +6,18 @@ repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 stable_data=${RUNE_STABLE_DATA_HOME:-"${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode.stable"}
 do_plugin=0
 do_setup=0
+do_force=0
 
 usage() {
     cat <<'EOF'
-Usage: ./install.sh --plugin | --setup | --all
+Usage: ./install.sh --plugin | --setup | --all [--force]
 
   --plugin   Link plugin/ into Rune's stable user plugin folder.
-  --setup    Copy setup/opencode/ into ~/.config/opencode.
+  --setup    Copy setup/opencode/ into ~/.config/opencode: install missing and
+             identical files, keep differing files and symlinks.
   --all      Do both.
+  --force    With --setup or --all, back up and replace differing files and
+             symlinks (directories are never replaced).
 
 At least one action is required.
 EOF
@@ -37,10 +41,17 @@ while [ "$#" -gt 0 ]; do
         --plugin) do_plugin=1; shift ;;
         --setup) do_setup=1; shift ;;
         --all) do_plugin=1; do_setup=1; shift ;;
+        --force) do_force=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) usage >&2; printf 'unknown argument: %s\n' "$1" >&2; exit 2 ;;
     esac
 done
+
+if [ "$do_force" -eq 1 ] && [ "$do_setup" -eq 0 ]; then
+    usage >&2
+    printf -- '--force requires --setup or --all\n' >&2
+    exit 2
+fi
 
 if [ "$do_plugin" -eq 0 ] && [ "$do_setup" -eq 0 ]; then
     usage >&2
@@ -50,7 +61,11 @@ fi
 
 if [ "$do_setup" -eq 1 ]; then
     printf -- '── setup/opencode\n'
-    "$repo/setup/opencode/install.sh"
+    if [ "$do_force" -eq 1 ]; then
+        "$repo/setup/opencode/install.sh" --force
+    else
+        "$repo/setup/opencode/install.sh"
+    fi
 fi
 
 if [ "$do_plugin" -eq 1 ]; then

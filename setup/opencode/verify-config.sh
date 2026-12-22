@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Check that the deployed OpenCode lane setup matches this repo. Read-only.
 #
-# Deployment is copy-based: run install.sh --setup after editing here. This script
-# fails if a deployed file is missing, still a symlink, or differs from source.
-# It checks the OpenCode stable layout database when present.
+# Deployment is copy-based: run install.sh --setup after editing here. It is
+# non-destructive by default and keeps differing files and symlinks; use
+# install.sh --setup --force to back them up and replace them. This script checks
+# for exact copies and fails if a deployed file is missing, still a symlink, or
+# differs from source. It checks the OpenCode stable layout database when present.
 #
 #   ./setup/opencode/verify-config.sh           # copies, config, agents, models, layout
 #   ./setup/opencode/verify-config.sh --smoke   # also spawn one verifier child
@@ -44,9 +46,10 @@ check_copy() {
     local source=$1 target=$2
     [ -f "$target" ] || fail "$target is missing (run install.sh --setup)"
     if [ -L "$target" ]; then
-        fail "$target is still a symlink (run install.sh --setup)"
+        fail "$target is still a symlink (run install.sh --setup --force to replace it, or keep your file)"
     fi
-    cmp -s -- "$source" "$target" || fail "$target differs from $source (run install.sh --setup)"
+    cmp -s -- "$source" "$target" \
+        || fail "$target differs from $source (run install.sh --setup --force to replace it, or keep your file)"
 }
 
 check_copy "$setup/AGENTS.md" "$config_home/AGENTS.md"

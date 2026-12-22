@@ -225,12 +225,162 @@ rm -rf "$settings_tmp"
 trap - EXIT
 pass "apply-rune-settings.py applies v2.6.4 layout and preserves the stable database"
 
-"$repo/setup/opencode/install.sh" --dry-run >/dev/null || fail "setup installer dry-run"
-pass "setup installer dry-run"
-
 if "$repo/install.sh" >/dev/null 2>&1; then
     fail "install.sh accepted no arguments"
 fi
+status=0
+"$repo/install.sh" --force >/dev/null 2>&1 || status=$?
+[ "$status" -eq 2 ] || fail "install.sh --force without setup should exit 2 (got $status)"
+status=0
+"$repo/install.sh" --plugin --force >/dev/null 2>&1 || status=$?
+[ "$status" -eq 2 ] || fail "install.sh --plugin --force should exit 2 (got $status)"
+
+setup_tmp=$(mktemp -d)
+trap 'rm -rf "$setup_tmp"' EXIT
+
+dry_dest="$setup_tmp/dry/opencode"
+OPENCODE_CONFIG_HOME="$dry_dest" \
+    "$repo/setup/opencode/install.sh" --dry-run >"$setup_tmp/dry.out" \
+    || fail "setup installer dry-run"
+[ ! -e "$setup_tmp/dry" ] || fail "setup installer dry-run created files"
+grep -Fq "would install $dry_dest/AGENTS.md" "$setup_tmp/dry.out" \
+    || fail "setup installer dry-run did not report missing file"
+pass "setup installer dry-run"
+
+dry_force_dest="$setup_tmp/dry-force/opencode"
+mkdir -p "$dry_force_dest"
+printf 'custom agents\n' > "$dry_force_dest/AGENTS.md"
+OPENCODE_CONFIG_HOME="$dry_force_dest" \
+    "$repo/setup/opencode/install.sh" --dry-run --force >"$setup_tmp/dry-force.out" \
+    || fail "setup installer dry-run --force"
+grep -Fq "would back up $dry_force_dest/AGENTS.md -> $dry_force_dest/AGENTS.md.bak." \
+    "$setup_tmp/dry-force.out" || fail "dry-run --force did not show backup"
+grep -Fq "and install $dry_force_dest/AGENTS.md" "$setup_tmp/dry-force.out" \
+    || fail "dry-run --force did not show install"
+[ "$(cat "$dry_force_dest/AGENTS.md")" = "custom agents" ] \
+    || fail "dry-run --force changed a file"
+[ ! -e "$dry_force_dest/opencode.jsonc" ] || fail "dry-run --force created files"
+if find "$dry_force_dest" -name '*.bak.*' | grep -q .; then
+    fail "dry-run --force created a backup"
+fi
+rm -rf "$setup_tmp/dry-force"
+pass "setup installer dry-run --force"
+
+fresh_dest="$setup_tmp/fresh/opencode"
+OPENCODE_CONFIG_HOME="$fresh_dest" \
+    "$repo/setup/opencode/install.sh" >"$setup_tmp/fresh.out" \
+    || fail "setup installer fresh install"
+cmp -s "$repo/setup/opencode/AGENTS.md" "$fresh_dest/AGENTS.md" || fail "fresh AGENTS.md missing"
+cmp -s "$repo/setup/opencode/opencode.jsonc" "$fresh_dest/opencode.jsonc" \
+    || fail "fresh opencode.jsonc missing"
+for f in "$repo/setup/opencode"/agents/*.md; do
+    cmp -s "$f" "$fresh_dest/agents/$(basename "$f")" || fail "fresh agent missing: $f"
+done
+grep -Fq "installed 10, unchanged 0, skipped 0 in $fresh_dest" "$setup_tmp/fresh.out" \
+    || fail "fresh install summary is wrong"
+OPENCODE_CONFIG_HOME="$fresh_dest" \
+    "$repo/setup/opencode/install.sh" >"$setup_tmp/identical.out" \
+    || fail "setup installer rerun"
+grep -Fq "unchanged $fresh_dest/AGENTS.md" "$setup_tmp/identical.out" \
+    || fail "identical file was not reported unchanged"
+grep -Fq "installed 0, unchanged 10, skipped 0 in $fresh_dest" "$setup_tmp/identical.out" \
+    || fail "identical rerun summary is wrong"
+pass "setup installer fresh install and identical rerun"
+
+skip_dest="$setup_tmp/skip/opencode"
+mkdir -p "$skip_dest/agents"
+printf 'custom agents\n' > "$skip_dest/AGENTS.md"
+printf 'custom config\n' > "$skip_dest/opencode.jsonc"
+printf 'symlink target\n' > "$setup_tmp/target-file"
+ln -s "$setup_tmp/target-file" "$skip_dest/agents/verifier.md"
+ln -s /nonexistent/lane-broken "$skip_dest/agents/planner.md"
+printf 'custom agent\n' > "$skip_dest/agents/custom.md"
+OPENCODE_CONFIG_HOME="$skip_dest" \
+    "$repo/setup/opencode/install.sh" --dry-run >"$setup_tmp/skip-dry.out" \
+    || fail "setup installer skip dry-run"
+grep -Fq "would skip $skip_dest/AGENTS.md (exists and differs; use --force to replace)" \
+    "$setup_tmp/skip-dry.out" || fail "skip dry-run did not report differing file"
+grep -Fq "would install $skip_dest/agents/orchestrator.md" "$setup_tmp/skip-dry.out" \
+    || fail "skip dry-run did not report missing file"
+[ ! -e "$skip_dest/agents/orchestrator.md" ] || fail "skip dry-run created files"
+[ "$(cat "$skip_dest/AGENTS.md")" = "custom agents" ] || fail "skip dry-run changed a file"
+OPENCODE_CONFIG_HOME="$skip_dest" \
+    "$repo/setup/opencode/install.sh" >"$setup_tmp/skip.out" \
+    || fail "setup installer skip-existing"
+[ "$(cat "$skip_dest/AGENTS.md")" = "custom agents" ] || fail "differing file was replaced"
+[ "$(cat "$skip_dest/opencode.jsonc")" = "custom config" ] || fail "differing config was replaced"
+[ -L "$skip_dest/agents/verifier.md" ] || fail "valid symlink was replaced"
+[ "$(readlink "$skip_dest/agents/verifier.md")" = "$setup_tmp/target-file" ] \
+    || fail "valid symlink target changed"
+[ -L "$skip_dest/agents/planner.md" ] || fail "broken symlink was replaced"
+[ "$(readlink "$skip_dest/agents/planner.md")" = "/nonexistent/lane-broken" ] \
+    || fail "broken symlink target changed"
+[ "$(cat "$skip_dest/agents/custom.md")" = "custom agent" ] || fail "extra agent was changed"
+grep -Fq "skipped $skip_dest/AGENTS.md (exists and differs; use --force to replace)" \
+    "$setup_tmp/skip.out" || fail "skip did not report differing file"
+grep -Fq "keeping existing agent $skip_dest/agents/custom.md (not in $repo/setup/opencode/agents)" \
+    "$setup_tmp/skip.out" || fail "extra agent was not reported as kept"
+grep -Fq "installed 6, unchanged 0, skipped 4 in $skip_dest" "$setup_tmp/skip.out" \
+    || fail "skip summary is wrong"
+grep -Fq "note: existing files kept; use --force to back up and replace" \
+    "$setup_tmp/skip.out" || fail "skip note missing"
+if find "$skip_dest" -name '*.bak.*' | grep -q .; then
+    fail "default skip created backups"
+fi
+pass "setup installer keeps differing files, symlinks and extra agents"
+
+OPENCODE_CONFIG_HOME="$skip_dest" \
+    "$repo/setup/opencode/install.sh" --force >"$setup_tmp/force.out" \
+    || fail "setup installer --force"
+cmp -s "$repo/setup/opencode/AGENTS.md" "$skip_dest/AGENTS.md" || fail "--force did not replace AGENTS.md"
+cmp -s "$repo/setup/opencode/opencode.jsonc" "$skip_dest/opencode.jsonc" \
+    || fail "--force did not replace opencode.jsonc"
+cmp -s "$repo/setup/opencode/agents/verifier.md" "$skip_dest/agents/verifier.md" \
+    || fail "--force did not replace symlinked agent"
+cmp -s "$repo/setup/opencode/agents/planner.md" "$skip_dest/agents/planner.md" \
+    || fail "--force did not replace broken-symlink agent"
+[ ! -L "$skip_dest/AGENTS.md" ] || fail "--force AGENTS.md is still a symlink"
+[ ! -L "$skip_dest/agents/verifier.md" ] || fail "--force symlink was not replaced"
+[ "$(cat "$skip_dest/agents/custom.md")" = "custom agent" ] || fail "--force changed extra agent"
+backup_count=$(find "$skip_dest" -name '*.bak.*' | wc -l | tr -d ' ')
+[ "$backup_count" -eq 4 ] || fail "--force created $backup_count backups, expected 4"
+agents_backup=$(find "$skip_dest" -maxdepth 1 -name 'AGENTS.md.bak.*' -print -quit)
+[ -n "$agents_backup" ] || fail "--force did not back up AGENTS.md"
+basename "$agents_backup" | grep -Eq '^AGENTS\.md\.bak\.[0-9]{14}(-[0-9]+)?$' \
+    || fail "backup name is wrong: $agents_backup"
+[ "$(cat "$agents_backup")" = "custom agents" ] || fail "AGENTS.md backup content changed"
+config_backup=$(find "$skip_dest" -maxdepth 1 -name 'opencode.jsonc.bak.*' -print -quit)
+[ -n "$config_backup" ] && [ "$(cat "$config_backup")" = "custom config" ] \
+    || fail "opencode.jsonc backup is wrong"
+verifier_backup=$(find "$skip_dest/agents" -maxdepth 1 -name 'verifier.md.bak.*' -print -quit)
+[ -n "$verifier_backup" ] && [ -L "$verifier_backup" ] \
+    && [ "$(readlink "$verifier_backup")" = "$setup_tmp/target-file" ] \
+    || fail "valid symlink backup is wrong"
+planner_backup=$(find "$skip_dest/agents" -maxdepth 1 -name 'planner.md.bak.*' -print -quit)
+[ -n "$planner_backup" ] && [ -L "$planner_backup" ] \
+    && [ "$(readlink "$planner_backup")" = "/nonexistent/lane-broken" ] \
+    || fail "broken symlink backup is wrong"
+grep -Fq "installed 4, unchanged 6, skipped 0 in $skip_dest" "$setup_tmp/force.out" \
+    || fail "--force summary is wrong"
+pass "setup installer --force backs up and replaces while keeping extra agents"
+
+dir_dest="$setup_tmp/dir/opencode"
+mkdir -p "$dir_dest/AGENTS.md"
+OPENCODE_CONFIG_HOME="$dir_dest" \
+    "$repo/setup/opencode/install.sh" >/dev/null \
+    || fail "setup installer should skip an existing directory by default"
+[ -d "$dir_dest/AGENTS.md" ] || fail "default install replaced a directory"
+status=0
+OPENCODE_CONFIG_HOME="$dir_dest" \
+    "$repo/setup/opencode/install.sh" --force >"$setup_tmp/dir.out" 2>"$setup_tmp/dir.err" \
+    || status=$?
+[ "$status" -eq 1 ] || fail "--force on a directory should exit 1 (got $status)"
+[ -d "$dir_dest/AGENTS.md" ] || fail "--force replaced a directory"
+grep -Fq "refusing to replace directory $dir_dest/AGENTS.md" "$setup_tmp/dir.err" \
+    || fail "--force directory refusal message missing"
+rm -rf "$setup_tmp"
+trap - EXIT
+pass "setup installer refuses to replace a directory with --force"
 
 install_tmp=$(mktemp -d)
 trap 'rm -rf "$install_tmp"' EXIT
@@ -241,9 +391,23 @@ HOME="$install_tmp/home" \
 [ -L "$install_tmp/rune-stable/plugins/opencode-agent-lanes" ] || fail "stable plugin link missing"
 [ -f "$install_tmp/opencode/AGENTS.md" ] || fail "AGENTS.md copy missing"
 [ -f "$install_tmp/opencode/agents/verifier.md" ] || fail "agent copy missing"
+printf 'custom agents\n' > "$install_tmp/opencode/AGENTS.md"
+HOME="$install_tmp/home" \
+    RUNE_STABLE_DATA_HOME="$install_tmp/rune-stable" \
+    OPENCODE_CONFIG_HOME="$install_tmp/opencode" \
+    "$repo/install.sh" --all --force >"$install_tmp/all-force.out" \
+    || fail "install.sh --all --force"
+cmp -s "$repo/setup/opencode/AGENTS.md" "$install_tmp/opencode/AGENTS.md" \
+    || fail "install.sh --all --force did not replace AGENTS.md"
+if ! find "$install_tmp/opencode" -maxdepth 1 -name 'AGENTS.md.bak.*' | grep -q .; then
+    fail "install.sh --all --force did not create a backup"
+fi
+grep -Fq "backed up $install_tmp/opencode/AGENTS.md" "$install_tmp/all-force.out" \
+    || fail "install.sh --all --force did not forward --force"
+[ -L "$install_tmp/rune-stable/plugins/opencode-agent-lanes" ] || fail "stable plugin link missing"
 rm -rf "$install_tmp"
 trap - EXIT
-pass "install.sh --all (temporary HOME)"
+pass "install.sh --all and --all --force (temporary HOME)"
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
