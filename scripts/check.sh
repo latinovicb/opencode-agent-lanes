@@ -395,16 +395,19 @@ basename "$agents_backup" | grep -Eq '^AGENTS\.md\.bak\.[0-9]{14}(-[0-9]+)?$' \
     || fail "backup name is wrong: $agents_backup"
 [ "$(cat "$agents_backup")" = "custom agents" ] || fail "AGENTS.md backup content changed"
 config_backup=$(find "$skip_dest" -maxdepth 1 -name 'opencode.jsonc.bak.*' -print -quit)
-[ -n "$config_backup" ] && [ "$(cat "$config_backup")" = "custom config" ] \
-    || fail "opencode.jsonc backup is wrong"
+if [ -z "$config_backup" ] || [ "$(cat "$config_backup")" != "custom config" ]; then
+    fail "opencode.jsonc backup is wrong"
+fi
 verifier_backup=$(find "$skip_dest/agents" -maxdepth 1 -name 'verifier.md.bak.*' -print -quit)
-[ -n "$verifier_backup" ] && [ -L "$verifier_backup" ] \
-    && [ "$(readlink "$verifier_backup")" = "$setup_tmp/target-file" ] \
-    || fail "valid symlink backup is wrong"
+if [ -z "$verifier_backup" ] || [ ! -L "$verifier_backup" ] \
+    || [ "$(readlink "$verifier_backup")" != "$setup_tmp/target-file" ]; then
+    fail "valid symlink backup is wrong"
+fi
 planner_backup=$(find "$skip_dest/agents" -maxdepth 1 -name 'planner.md.bak.*' -print -quit)
-[ -n "$planner_backup" ] && [ -L "$planner_backup" ] \
-    && [ "$(readlink "$planner_backup")" = "/nonexistent/lane-broken" ] \
-    || fail "broken symlink backup is wrong"
+if [ -z "$planner_backup" ] || [ ! -L "$planner_backup" ] \
+    || [ "$(readlink "$planner_backup")" != "/nonexistent/lane-broken" ]; then
+    fail "broken symlink backup is wrong"
+fi
 grep -Fq "installed 4, unchanged 6, skipped 0 in $skip_dest" "$setup_tmp/force.out" \
     || fail "--force summary is wrong"
 pass "setup installer --force backs up and replaces while keeping extra agents"
@@ -492,8 +495,10 @@ OPENCODE_CONFIG_HOME="$migrate_config" \
 archive=$(find "$migrate_config/legacy" -mindepth 1 -maxdepth 1 -type d -print -quit)
 [ -n "$archive" ] || fail "migrate-legacy created no archive dir"
 [ ! -e "$migrate_config/AGENTS.md" ] || fail "migrate-legacy did not move AGENTS.md"
-[ -f "$archive/AGENTS.md" ] && cmp -s "$repo/setup/opencode/AGENTS.md" "$archive/AGENTS.md" \
-    || fail "migrate-legacy AGENTS.md archive is wrong"
+if [ ! -f "$archive/AGENTS.md" ] \
+    || ! cmp -s "$repo/setup/opencode/AGENTS.md" "$archive/AGENTS.md"; then
+    fail "migrate-legacy AGENTS.md archive is wrong"
+fi
 for name in orchestrator planner verifier researcher implementer test-runner asset-renderer app-operator; do
     [ ! -e "$migrate_config/agents/$name.md" ] || fail "migrate-legacy did not move $name.md"
     [ -f "$archive/agents/$name.md" ] || fail "migrate-legacy archive missing $name.md"
@@ -504,18 +509,22 @@ done
     || fail "migrate-legacy changed custom agent"
 cmp -s "$migrate_tmp/opencode.jsonc.before" "$migrate_config/opencode.jsonc" \
     || fail "migrate-legacy changed opencode.jsonc"
-[ -L "$archive/rune-plugins/stable/opencode-agent-lanes" ] \
-    && [ "$(readlink "$archive/rune-plugins/stable/opencode-agent-lanes")" = "$repo/plugin" ] \
-    || fail "migrate-legacy stable symlink archive is wrong"
-[ -L "$archive/rune-plugins/nonstable/opencode-agent-lanes" ] \
-    && [ "$(readlink "$archive/rune-plugins/nonstable/opencode-agent-lanes")" = "$migrate_tmp/old/opencode-agent-lanes/plugin" ] \
-    || fail "migrate-legacy nonstable symlink archive is wrong"
-[ ! -e "$migrate_data/rune-opencode.stable/plugins/opencode-agent-lanes" ] \
-    && [ ! -L "$migrate_data/rune-opencode.stable/plugins/opencode-agent-lanes" ] \
-    || fail "migrate-legacy left stable plugin link"
-[ ! -e "$migrate_data/rune-opencode/plugins/opencode-agent-lanes" ] \
-    && [ ! -L "$migrate_data/rune-opencode/plugins/opencode-agent-lanes" ] \
-    || fail "migrate-legacy left nonstable plugin link"
+if [ ! -L "$archive/rune-plugins/stable/opencode-agent-lanes" ] \
+    || [ "$(readlink "$archive/rune-plugins/stable/opencode-agent-lanes")" != "$repo/plugin" ]; then
+    fail "migrate-legacy stable symlink archive is wrong"
+fi
+if [ ! -L "$archive/rune-plugins/nonstable/opencode-agent-lanes" ] \
+    || [ "$(readlink "$archive/rune-plugins/nonstable/opencode-agent-lanes")" != "$migrate_tmp/old/opencode-agent-lanes/plugin" ]; then
+    fail "migrate-legacy nonstable symlink archive is wrong"
+fi
+if [ -e "$migrate_data/rune-opencode.stable/plugins/opencode-agent-lanes" ] \
+    || [ -L "$migrate_data/rune-opencode.stable/plugins/opencode-agent-lanes" ]; then
+    fail "migrate-legacy left stable plugin link"
+fi
+if [ -e "$migrate_data/rune-opencode/plugins/opencode-agent-lanes" ] \
+    || [ -L "$migrate_data/rune-opencode/plugins/opencode-agent-lanes" ]; then
+    fail "migrate-legacy left nonstable plugin link"
+fi
 grep -Fq "archived $migrate_config/AGENTS.md -> $archive/AGENTS.md" "$migrate_tmp/real.out" \
     || fail "migrate-legacy did not report archived AGENTS.md"
 OPENCODE_CONFIG_HOME="$migrate_config" \
