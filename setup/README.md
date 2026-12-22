@@ -18,9 +18,11 @@ Run the installer. It copies missing policy, config and agent files and leaves
 identical copies alone. By default it also keeps existing differing files and
 symlinks (including broken ones), plus extra agent files not in this repo, so
 editing this repo does not change OpenCode until you reinstall.
-`opencode plugin add` installs only the runtime plugin and does not deploy this
-reference setup; the reference setup is installed with `./install.sh --setup`
-(non-destructive skip-existing; `--force` to back up and replace):
+`opencode plugin add` installs the runtime plugin, which registers the role
+agents and injects the lane policy; it does not deploy this optional reference
+setup. The reference setup adds reference config extras and copies and is not
+required for lanes; install it with `./install.sh --setup` (non-destructive
+skip-existing; `--force` to back up and replace):
 
     # from the repository root
     ./install.sh --setup
@@ -37,6 +39,15 @@ is a symlink, hinting at `install.sh --setup --force`.
 
 Merge `opencode.jsonc` with any existing machine-local config; the MCP settings
 in `~/.config/opencode/opencode.json` are a separate document.
+
+Existing installs from older versions may carry reference `AGENTS.md` /
+`agents/*.md` copies or old Rune plugin symlinks; those copies override the
+plugin's runtime role prompts and models, and `opencode plugin update` does not
+remove them. From a clone, run `./scripts/migrate-legacy.sh --dry-run` then
+`./install.sh --migrate-legacy` to archive only exact legacy reference copies
+and old plugin symlinks under `~/.config/opencode/legacy/<timestamp>/`; custom
+files, extra agents and `opencode.jsonc` are kept. Restart or reload OpenCode
+after migration. The migration script is clone-only (not in npm).
 
 ## Verify
 

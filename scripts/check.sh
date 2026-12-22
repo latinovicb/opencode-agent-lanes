@@ -15,16 +15,22 @@ pass() {
 }
 
 command -v node >/dev/null 2>&1 || fail "node is required"
-node --check plugin/init.js || fail "plugin/init.js has a syntax error"
-pass "plugin/init.js syntax"
+for script in plugin/init.js plugin/server.mjs plugin/lane-policy.mjs plugin/lane-agents.mjs; do
+    node --check "$script" || fail "$script has a syntax error"
+done
+pass "plugin syntax"
 
-for script in install.sh setup/opencode/install.sh setup/opencode/verify-config.sh scripts/check.sh scripts/publish-plugin.sh; do
+node scripts/test-server.mjs || fail "server plugin test"
+pass "server plugin test"
+
+for script in install.sh setup/opencode/install.sh setup/opencode/verify-config.sh scripts/check.sh scripts/publish-plugin.sh scripts/migrate-legacy.sh; do
     bash -n "$script" || fail "$script has a syntax error"
 done
 pass "shell syntax"
 
 if command -v shellcheck >/dev/null 2>&1; then
     shellcheck -x install.sh setup/opencode/install.sh setup/opencode/verify-config.sh scripts/check.sh \
+        scripts/migrate-legacy.sh \
         || fail "shellcheck"
     pass "shellcheck"
 else
@@ -68,17 +74,26 @@ if package.get("version") != version:
     )
 if package.get("license") != "MIT":
     raise SystemExit(f"package.json license is {package.get('license')!r}, expected MIT")
-export_target = (package.get("exports") or {}).get("./gui-experimental")
-if export_target != "./plugin/plugin.toml":
+exports = package.get("exports") or {}
+if exports.get(".") != "./plugin/server.mjs":
     raise SystemExit(
-        f"package.json exports['./gui-experimental'] is {export_target!r}, expected './plugin/plugin.toml'"
+        f"package.json exports['.'] is {exports.get('.')!r}, expected './plugin/server.mjs'"
     )
-if not Path(export_target).exists():
-    raise SystemExit(f"package.json export target {export_target!r} does not exist")
+if exports.get("./gui-experimental") != "./plugin/plugin.toml":
+    raise SystemExit(
+        f"package.json exports['./gui-experimental'] is {exports.get('./gui-experimental')!r}, "
+        "expected './plugin/plugin.toml'"
+    )
+for export_target in ("./plugin/server.mjs", "./plugin/plugin.toml"):
+    if not Path(export_target).is_file():
+        raise SystemExit(f"package.json export target {export_target!r} does not exist")
 package_files = package.get("files") or []
 for required_file in (
     "plugin/plugin.toml",
     "plugin/init.js",
+    "plugin/server.mjs",
+    "plugin/lane-policy.mjs",
+    "plugin/lane-agents.mjs",
     "README.md",
     "SPEC.md",
     "CHANGELOG.md",
@@ -438,6 +453,102 @@ grep -Fq "backed up $install_tmp/opencode/AGENTS.md" "$install_tmp/all-force.out
 rm -rf "$install_tmp"
 trap - EXIT
 pass "install.sh --all and --all --force (temporary HOME)"
+
+migrate_tmp=$(mktemp -d)
+trap 'rm -rf "$migrate_tmp"' EXIT
+migrate_config="$migrate_tmp/config/opencode"
+migrate_data="$migrate_tmp/data"
+mkdir -p "$migrate_config/agents" "$migrate_data/rune-opencode.stable/plugins" "$migrate_data/rune-opencode/plugins"
+cp "$repo/setup/opencode/AGENTS.md" "$migrate_config/AGENTS.md"
+cp "$repo/setup/opencode"/agents/*.md "$migrate_config/agents/"
+printf 'custom agent\n' > "$migrate_config/agents/custom.md"
+printf '{ "sentinel": true }\n' > "$migrate_config/opencode.jsonc"
+cp "$migrate_config/opencode.jsonc" "$migrate_tmp/opencode.jsonc.before"
+ln -s "$repo/plugin" "$migrate_data/rune-opencode.stable/plugins/opencode-agent-lanes"
+ln -s "$migrate_tmp/old/opencode-agent-lanes/plugin" "$migrate_data/rune-opencode/plugins/opencode-agent-lanes"
+status=0
+"$repo/scripts/migrate-legacy.sh" --bogus >/dev/null 2>&1 || status=$?
+[ "$status" -eq 2 ] || fail "migrate-legacy unknown argument should exit 2 (got $status)"
+OPENCODE_CONFIG_HOME="$migrate_config" \
+    XDG_DATA_HOME="$migrate_data" \
+    RUNE_STABLE_DATA_HOME="$migrate_data/rune-opencode.stable" \
+    "$repo/scripts/migrate-legacy.sh" --dry-run >"$migrate_tmp/dry.out" \
+    || fail "migrate-legacy --dry-run"
+[ ! -e "$migrate_config/legacy" ] || fail "migrate-legacy --dry-run created archive dir"
+[ -f "$migrate_config/AGENTS.md" ] || fail "migrate-legacy --dry-run moved AGENTS.md"
+[ -L "$migrate_data/rune-opencode.stable/plugins/opencode-agent-lanes" ] \
+    || fail "migrate-legacy --dry-run moved stable plugin link"
+grep -Fq "would archive $migrate_config/AGENTS.md -> $migrate_config/legacy/" "$migrate_tmp/dry.out" \
+    || fail "migrate-legacy --dry-run did not report AGENTS.md"
+grep -Fq "would archive $migrate_data/rune-opencode.stable/plugins/opencode-agent-lanes ->" \
+    "$migrate_tmp/dry.out" || fail "migrate-legacy --dry-run did not report stable link"
+grep -Fq "would archive $migrate_data/rune-opencode/plugins/opencode-agent-lanes ->" \
+    "$migrate_tmp/dry.out" || fail "migrate-legacy --dry-run did not report nonstable link"
+OPENCODE_CONFIG_HOME="$migrate_config" \
+    XDG_DATA_HOME="$migrate_data" \
+    RUNE_STABLE_DATA_HOME="$migrate_data/rune-opencode.stable" \
+    "$repo/scripts/migrate-legacy.sh" >"$migrate_tmp/real.out" \
+    || fail "migrate-legacy"
+archive=$(find "$migrate_config/legacy" -mindepth 1 -maxdepth 1 -type d -print -quit)
+[ -n "$archive" ] || fail "migrate-legacy created no archive dir"
+[ ! -e "$migrate_config/AGENTS.md" ] || fail "migrate-legacy did not move AGENTS.md"
+[ -f "$archive/AGENTS.md" ] && cmp -s "$repo/setup/opencode/AGENTS.md" "$archive/AGENTS.md" \
+    || fail "migrate-legacy AGENTS.md archive is wrong"
+for name in orchestrator planner verifier researcher implementer test-runner asset-renderer app-operator; do
+    [ ! -e "$migrate_config/agents/$name.md" ] || fail "migrate-legacy did not move $name.md"
+    [ -f "$archive/agents/$name.md" ] || fail "migrate-legacy archive missing $name.md"
+    cmp -s "$repo/setup/opencode/agents/$name.md" "$archive/agents/$name.md" \
+        || fail "migrate-legacy archive content changed for $name.md"
+done
+[ "$(cat "$migrate_config/agents/custom.md")" = "custom agent" ] \
+    || fail "migrate-legacy changed custom agent"
+cmp -s "$migrate_tmp/opencode.jsonc.before" "$migrate_config/opencode.jsonc" \
+    || fail "migrate-legacy changed opencode.jsonc"
+[ -L "$archive/rune-plugins/stable/opencode-agent-lanes" ] \
+    && [ "$(readlink "$archive/rune-plugins/stable/opencode-agent-lanes")" = "$repo/plugin" ] \
+    || fail "migrate-legacy stable symlink archive is wrong"
+[ -L "$archive/rune-plugins/nonstable/opencode-agent-lanes" ] \
+    && [ "$(readlink "$archive/rune-plugins/nonstable/opencode-agent-lanes")" = "$migrate_tmp/old/opencode-agent-lanes/plugin" ] \
+    || fail "migrate-legacy nonstable symlink archive is wrong"
+[ ! -e "$migrate_data/rune-opencode.stable/plugins/opencode-agent-lanes" ] \
+    && [ ! -L "$migrate_data/rune-opencode.stable/plugins/opencode-agent-lanes" ] \
+    || fail "migrate-legacy left stable plugin link"
+[ ! -e "$migrate_data/rune-opencode/plugins/opencode-agent-lanes" ] \
+    && [ ! -L "$migrate_data/rune-opencode/plugins/opencode-agent-lanes" ] \
+    || fail "migrate-legacy left nonstable plugin link"
+grep -Fq "archived $migrate_config/AGENTS.md -> $archive/AGENTS.md" "$migrate_tmp/real.out" \
+    || fail "migrate-legacy did not report archived AGENTS.md"
+OPENCODE_CONFIG_HOME="$migrate_config" \
+    XDG_DATA_HOME="$migrate_data" \
+    RUNE_STABLE_DATA_HOME="$migrate_data/rune-opencode.stable" \
+    "$repo/scripts/migrate-legacy.sh" >"$migrate_tmp/second.out" \
+    || fail "migrate-legacy second run"
+grep -Fq "no legacy reference setup files or plugin symlinks found" "$migrate_tmp/second.out" \
+    || fail "migrate-legacy second run did not report nothing found"
+legacy_count=$(find "$migrate_config/legacy" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')
+[ "$legacy_count" -eq 1 ] || fail "migrate-legacy second run created $legacy_count archive dirs"
+top_config="$migrate_tmp/top/opencode"
+mkdir -p "$top_config"
+cp "$repo/setup/opencode/AGENTS.md" "$top_config/AGENTS.md"
+OPENCODE_CONFIG_HOME="$top_config" \
+    XDG_DATA_HOME="$migrate_data" \
+    RUNE_STABLE_DATA_HOME="$migrate_data/rune-opencode.stable" \
+    "$repo/install.sh" --migrate-legacy >"$migrate_tmp/top.out" \
+    || fail "install.sh --migrate-legacy"
+[ ! -e "$top_config/AGENTS.md" ] || fail "install.sh --migrate-legacy did not move AGENTS.md"
+grep -Fq "archived $top_config/AGENTS.md -> $top_config/legacy/" "$migrate_tmp/top.out" \
+    || fail "install.sh --migrate-legacy did not report archived AGENTS.md"
+for extra in --plugin --setup --all --force; do
+    status=0
+    OPENCODE_CONFIG_HOME="$top_config" \
+        XDG_DATA_HOME="$migrate_data" \
+        RUNE_STABLE_DATA_HOME="$migrate_data/rune-opencode.stable" \
+        "$repo/install.sh" --migrate-legacy "$extra" >/dev/null 2>&1 || status=$?
+    [ "$status" -eq 2 ] || fail "install.sh --migrate-legacy $extra should exit 2 (got $status)"
+done
+rm -rf "$migrate_tmp"
+trap - EXIT
+pass "migrate-legacy archives legacy copies and symlinks"
 
 "$repo/scripts/publish-plugin.sh" --dry-run >/dev/null || fail "publish-plugin.sh --dry-run"
 pass "publish-plugin.sh --dry-run"

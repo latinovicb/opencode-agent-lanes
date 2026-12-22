@@ -15,17 +15,21 @@ together with the plugin.
 
 ## 2. Roles
 
-Reference cast; role bindings belong in the harness configuration.
+The plugin runtime registers the orchestrator and the seven role agents below,
+including their prompts, modes and permission rules, and injects the concise
+lane policy. Role agents inherit the session/default model; an optional role
+agent override or the optional reference setup can pin a model such as
+`deepseek-v4.1-flash#max`.
 
-| Role | Purpose | Model in this setup |
-|---|---|---|
-| planner | plans, design/review/risky decisions; never executes | deepseek-v4.1-flash#max |
-| verifier | independent PASS/FAIL verification with evidence | deepseek-v4.1-flash#max |
-| researcher | read-only investigation and evidence summaries | deepseek-v4.1-flash#max |
-| implementer | well-specified code changes and file transforms | deepseek-v4.1-flash#max |
-| test-runner | runs checks, triages failures, reports exit codes | deepseek-v4.1-flash#max |
-| asset-renderer | image/video/audio production and self-verification | deepseek-v4.1-flash#max |
-| app-operator | live app/MCP operation, state inspection and saving | deepseek-v4.1-flash#max |
+| Role | Purpose |
+|---|---|
+| planner | plans, design/review/risky decisions; never executes |
+| verifier | independent PASS/FAIL verification with evidence |
+| researcher | read-only investigation and evidence summaries |
+| implementer | well-specified code changes and file transforms |
+| test-runner | runs checks, triages failures, reports exit codes |
+| asset-renderer | image/video/audio production and self-verification |
+| app-operator | live app/MCP operation, state inspection and saving |
 
 Keep at most one lane per role. A second same-role lane is a deliberate
 parallel split, not the default.
@@ -63,8 +67,9 @@ parallel split, not the default.
 - Only the top-level session spawns lanes.
 - A lane cannot create another lane or child. If it needs one, it names the
   role, task and reason in its reply; the parent decides and spawns.
-- OpenCode enforces this with experimental.subagent_depth: 1 plus a
-  subagent: * deny in every role agent.
+- The plugin gives every role agent a `subagent: *` deny; the orchestrator has
+  that deny before its allow-list for the seven roles. The optional reference
+  setup adds a global deny plus `experimental.subagent_depth: 1`.
 
 ## 7. Context reuse and cache economics
 
@@ -107,9 +112,10 @@ read.
   and effort. Each lane keeps a stable per-role color. Apply sends only the
   lane's session model switch. Undo discards pending selections, or restores
   the previous/role-default model.
-- **Lane spec** tab / /lane-spec: this contract.
-- Side effects: no spawn, interrupt or delete; no config or file writes. Writes are
-  `POST /api/session/<lane>/model` on model Apply,
+- **Lane spec** tab / /lane-spec: this contract and the plugin role cast.
+- Side effects: no spawn, interrupt or delete; no config or file writes. The
+  server part registers the role agents and injects the lane policy in memory.
+  Writes are `POST /api/session/<lane>/model` on model Apply,
   `POST /api/session/<lane>/compact` on Compact or Compact all, and one queued
   `POST /api/session/<routed>/synthetic` reminder (`resume: false`) when the
   routed session's model changes.

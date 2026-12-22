@@ -1,10 +1,10 @@
 id = "opencode-agent-lanes"
 name = "OpenCode Agent Lanes"
-version = "0.4.9"
+version = "0.5.0"
 contract = "1.15"
 capabilities = ["server-write"]
 entry = "init.js"
-description = "Lane dashboard, per-lane cache hit rates, per-lane/all-lane compaction, per-lane/all-lane provider/model/effort switching, the reusable-context lane contract for the routed parent session and a model-switch instruction reminder"
+description = "Lane dashboard, per-lane cache hit rates, per-lane/all-lane compaction, per-lane/all-lane provider/model/effort switching, the reusable-context lane contract for the routed parent session, a model-switch instruction reminder, and a server part that registers the role agents and injects the lane policy"
 authors = ["Borivoje Latinovic"]
 license = "MIT"
 homepage = "https://github.com/latinovicb/opencode-agent-lanes"

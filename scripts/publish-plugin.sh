@@ -27,7 +27,8 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 
-for file in package.json plugin/init.js plugin/plugin.toml README.md SPEC.md CHANGELOG.md LICENSE; do
+for file in package.json plugin/init.js plugin/plugin.toml plugin/server.mjs plugin/lane-policy.mjs \
+    plugin/lane-agents.mjs README.md SPEC.md CHANGELOG.md LICENSE; do
     [ -f "$file" ] || { printf 'publish-plugin: missing %s\n' "$file" >&2; exit 1; }
 done
 
@@ -64,8 +65,17 @@ if version != manifest.get("version"):
         f"publish-plugin: package.json version {version!r} does not match "
         f"plugin/plugin.toml version {manifest.get('version')!r}"
     )
-if package["exports"].get("./gui-experimental") != "./plugin/plugin.toml":
+exports = package["exports"]
+if exports.get(".") != "./plugin/server.mjs":
+    sys.exit("publish-plugin: package.json exports must map . to ./plugin/server.mjs")
+if exports.get("./gui-experimental") != "./plugin/plugin.toml":
     sys.exit("publish-plugin: package.json exports must map ./gui-experimental to ./plugin/plugin.toml")
+for target in exports.values():
+    if not pathlib.Path(target).is_file():
+        sys.exit(f"publish-plugin: package.json export target is missing: {target}")
+for entry in package["files"]:
+    if not pathlib.Path(entry).is_file():
+        sys.exit(f"publish-plugin: package.json files entry is missing: {entry}")
 if package.get("publishConfig", {}).get("access") != "public":
     sys.exit("publish-plugin: package.json publishConfig.access must be public")
 print(version)
@@ -78,7 +88,7 @@ trap 'rm -rf "$stage"' EXIT
 
 mkdir -p "$stage/plugin"
 cp package.json README.md SPEC.md CHANGELOG.md LICENSE "$stage/"
-cp plugin/plugin.toml plugin/init.js "$stage/plugin/"
+cp plugin/plugin.toml plugin/init.js plugin/server.mjs plugin/lane-policy.mjs plugin/lane-agents.mjs "$stage/plugin/"
 
 printf 'staged opencode-agent-lanes@%s in %s\n' "$version" "$stage"
 if [ "$dry" -eq 1 ]; then

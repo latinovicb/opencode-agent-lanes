@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.5.0 - 2026-12-23
+
+- Add a standalone server part (`plugin/server.mjs`) that registers the
+  orchestrator and seven role agents and injects the concise lane policy into
+  every session; no external `AGENTS.md`, role files or `opencode.jsonc` is
+  required.
+- Role agents inherit the session/default model; the plugin does not force a
+  model on new or existing agents, and the orchestrator gets a subagent deny
+  rule before its role allow-list.
+- The Lane spec panel shows the plugin role cast and notes inherited models;
+  the model-switch reminder no longer points at `AGENTS.md` or agent files.
+- Package `plugin/server.mjs`, `plugin/lane-policy.mjs` and
+  `plugin/lane-agents.mjs` alongside the GUI and docs; bump to 0.5.0.
+- Add clone-only `scripts/migrate-legacy.sh` and `install.sh --migrate-legacy`
+  (script `--dry-run`) to archive exact legacy reference `AGENTS.md` /
+  `agents/*.md` copies and old Rune plugin symlinks under
+  `~/.config/opencode/legacy/<timestamp>/`, preserving custom files, extra
+  agents and `opencode.jsonc`; `opencode plugin update` does not clean them up.
+
 ## 0.4.9 - 2026-12-21
 
 - On `session.model.selected` for the routed session, queue one

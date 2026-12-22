@@ -23,13 +23,13 @@ const CONTRACT = [
 ];
 
 const ROLES = [
-    "planner — deepseek-v4.1-flash#max — plans, reviews, risky decisions",
-    "verifier — deepseek-v4.1-flash#max — independent PASS/FAIL evidence",
-    "researcher — deepseek-v4.1-flash#max — read-only investigation",
-    "implementer — deepseek-v4.1-flash#max — specified code changes",
-    "test-runner — deepseek-v4.1-flash#max — checks and failure triage",
-    "asset-renderer — deepseek-v4.1-flash#max — image/video/audio assets",
-    "app-operator — deepseek-v4.1-flash#max — live app/MCP operations",
+    "planner — plans, design/review/risky decisions; never executes",
+    "verifier — independent PASS/FAIL verification with evidence",
+    "researcher — read-only investigation and evidence summaries",
+    "implementer — well-specified code changes and file transforms",
+    "test-runner — runs checks, triages failures, reports exit codes",
+    "asset-renderer — image/video/audio production and self-verification",
+    "app-operator — live app/MCP operation, inspection and saving",
 ];
 
 const LANE_COLORS = {
@@ -160,8 +160,8 @@ module.exports = plugin.defineWindow((ctx) => {
     Sessions.RoutedChanged.Connect(() => changed.Fire());
 
     const MODEL_SWITCH_REMINDER =
-        "The model for this session was switched. Your instructions, tools and skills are unchanged: " +
-        "re-read AGENTS.md and your agent's .md if you are unsure, and load the skills you need with the skill tool.";
+        "The model for this session was switched. Your instructions, tools, skills, role agents and lane policy are unchanged: " +
+        "this is not a context reset, and you can continue the current task.";
 
     Server.OnEvent("session.model.selected").Connect((event) => {
         const sessionID = event && event.data && event.data.sessionID;
@@ -1024,9 +1024,13 @@ module.exports = plugin.defineWindow((ctx) => {
             for (const line of CONTRACT) {
                 lines.push(ui.text(`• ${line}`, { size: 12, color: "text-weak", py: 2 }));
             }
-            lines.push(ui.text("Reference cast (role defaults)", { size: 13, color: "text-strong", py: 6 }));
+            lines.push(ui.text("Plugin role cast", { size: 13, color: "text-strong", py: 6 }));
             lines.push(
-                ui.text("Switch a live lane in the Lane models tab.", { size: 11, color: "text-faint", pb: 4 })
+                ui.text("Models follow the session/default; switch a live lane in the Lane models tab.", {
+                    size: 11,
+                    color: "text-faint",
+                    pb: 4,
+                })
             );
             for (const line of ROLES) {
                 lines.push(ui.text(`• ${line}`, { size: 12, color: "text-weak", py: 2 }));
