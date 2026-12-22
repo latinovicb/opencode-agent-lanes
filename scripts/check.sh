@@ -59,6 +59,36 @@ if latest.group(1) != version:
         f"plugin version {version!r} does not match newest CHANGELOG heading {latest.group(1)!r}"
     )
 
+package = json.loads(Path("package.json").read_text())
+if package.get("name") != "opencode-agent-lanes":
+    raise SystemExit(f"package.json name is {package.get('name')!r}")
+if package.get("version") != version:
+    raise SystemExit(
+        f"package.json version {package.get('version')!r} does not match plugin.toml version {version!r}"
+    )
+if package.get("license") != "MIT":
+    raise SystemExit(f"package.json license is {package.get('license')!r}, expected MIT")
+export_target = (package.get("exports") or {}).get("./gui-experimental")
+if export_target != "./plugin/plugin.toml":
+    raise SystemExit(
+        f"package.json exports['./gui-experimental'] is {export_target!r}, expected './plugin/plugin.toml'"
+    )
+if not Path(export_target).exists():
+    raise SystemExit(f"package.json export target {export_target!r} does not exist")
+package_files = package.get("files") or []
+for required_file in (
+    "plugin/plugin.toml",
+    "plugin/init.js",
+    "README.md",
+    "SPEC.md",
+    "CHANGELOG.md",
+    "LICENSE",
+):
+    if required_file not in package_files:
+        raise SystemExit(f"package.json files is missing {required_file!r}")
+if (package.get("publishConfig") or {}).get("access") != "public":
+    raise SystemExit("package.json publishConfig.access must be 'public'")
+
 config = json.loads(Path("setup/opencode/opencode.jsonc").read_text())
 expected = {"providerID": "opencode-go", "model": "deepseek-v4.1-flash", "variant": "max"}
 if config.get("model") != expected:
@@ -408,6 +438,9 @@ grep -Fq "backed up $install_tmp/opencode/AGENTS.md" "$install_tmp/all-force.out
 rm -rf "$install_tmp"
 trap - EXIT
 pass "install.sh --all and --all --force (temporary HOME)"
+
+"$repo/scripts/publish-plugin.sh" --dry-run >/dev/null || fail "publish-plugin.sh --dry-run"
+pass "publish-plugin.sh --dry-run"
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

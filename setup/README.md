@@ -17,7 +17,10 @@ These are the applied OpenCode lane files that the dashboard describes:
 Run the installer. It copies missing policy, config and agent files and leaves
 identical copies alone. By default it also keeps existing differing files and
 symlinks (including broken ones), plus extra agent files not in this repo, so
-editing this repo does not change OpenCode until you reinstall:
+editing this repo does not change OpenCode until you reinstall.
+`opencode plugin add` installs only the runtime plugin and does not deploy this
+reference setup; the reference setup is installed with `./install.sh --setup`
+(non-destructive skip-existing; `--force` to back up and replace):
 
     # from the repository root
     ./install.sh --setup

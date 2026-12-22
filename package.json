@@ -1,0 +1,16 @@
+{
+  "name": "opencode-agent-lanes",
+  "version": "0.4.9",
+  "description": "OpenCode role-lane plugin: Lanes and Lane models panels, per-lane cache hit rates, compaction, and provider/model/effort switching.",
+  "license": "MIT",
+  "homepage": "https://github.com/latinovicb/opencode-agent-lanes",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/latinovicb/opencode-agent-lanes.git"
+  },
+  "bugs": { "url": "https://github.com/latinovicb/opencode-agent-lanes/issues" },
+  "keywords": ["opencode", "opencode-plugin", "psychoscript", "subagents", "lanes"],
+  "files": ["plugin/plugin.toml", "plugin/init.js", "README.md", "SPEC.md", "CHANGELOG.md", "LICENSE"],
+  "exports": { "./gui-experimental": "./plugin/plugin.toml" },
+  "publishConfig": { "access": "public" }
+}

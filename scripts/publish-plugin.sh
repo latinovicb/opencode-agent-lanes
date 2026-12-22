@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Stage the runtime plugin plus the repository docs and publish them to npm.
 #
-# The npm package is a distribution mirror of the Rune plugin folder, not an
-# `opencode plugin add` package: it carries plugin.toml, init.js and the docs.
+# The root package.json is the package manifest and single version source, so
+# the package is installable with `opencode plugin add`. The runtime plugin
+# lives in plugin/; staging mirrors the repository layout.
 #
 # Usage: ./scripts/publish-plugin.sh [--dry-run] [--tag TAG]
 set -euo pipefail
@@ -26,45 +27,58 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 
-for file in plugin/init.js plugin/plugin.toml README.md SPEC.md CHANGELOG.md LICENSE; do
+for file in package.json plugin/init.js plugin/plugin.toml README.md SPEC.md CHANGELOG.md LICENSE; do
     [ -f "$file" ] || { printf 'publish-plugin: missing %s\n' "$file" >&2; exit 1; }
 done
 
-version=$(sed -n 's/^version = "\(.*\)"$/\1/p' plugin/plugin.toml)
-[ -n "$version" ] || { printf 'publish-plugin: no version in plugin/plugin.toml\n' >&2; exit 1; }
+version=$(python3 - <<'PY'
+import json
+import pathlib
+import sys
+import tomllib
+
+package = json.loads(pathlib.Path("package.json").read_text())
+manifest = tomllib.loads(pathlib.Path("plugin/plugin.toml").read_text())
+
+required = (
+    "name",
+    "version",
+    "description",
+    "license",
+    "homepage",
+    "repository",
+    "bugs",
+    "keywords",
+    "files",
+    "exports",
+    "publishConfig",
+)
+missing = [key for key in required if key not in package]
+if missing:
+    sys.exit(f"publish-plugin: package.json missing required fields: {', '.join(missing)}")
+if package["name"] != "opencode-agent-lanes" or manifest.get("id") != "opencode-agent-lanes":
+    sys.exit("publish-plugin: package and plugin ids must be opencode-agent-lanes")
+version = package["version"]
+if version != manifest.get("version"):
+    sys.exit(
+        f"publish-plugin: package.json version {version!r} does not match "
+        f"plugin/plugin.toml version {manifest.get('version')!r}"
+    )
+if package["exports"].get("./gui-experimental") != "./plugin/plugin.toml":
+    sys.exit("publish-plugin: package.json exports must map ./gui-experimental to ./plugin/plugin.toml")
+if package.get("publishConfig", {}).get("access") != "public":
+    sys.exit("publish-plugin: package.json publishConfig.access must be public")
+print(version)
+PY
+)
+[ -n "$version" ] || { printf 'publish-plugin: no version in package.json\n' >&2; exit 1; }
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
-cp plugin/init.js plugin/plugin.toml README.md SPEC.md CHANGELOG.md LICENSE "$stage/"
-
-python3 - "$stage" "$version" <<'PY'
-import json
-import pathlib
-import sys
-
-stage, version = sys.argv[1], sys.argv[2]
-manifest = {
-    "name": "opencode-agent-lanes",
-    "version": version,
-    "description": (
-        "OpenCode role-lane plugin: Lanes and Lane models panels, per-lane cache hit rates, "
-        "compaction, and provider/model/effort switching."
-    ),
-    "license": "MIT",
-    "homepage": "https://github.com/latinovicb/opencode-agent-lanes",
-    "repository": {
-        "type": "git",
-        "url": "git+https://github.com/latinovicb/opencode-agent-lanes.git",
-    },
-    "bugs": {"url": "https://github.com/latinovicb/opencode-agent-lanes/issues"},
-    "keywords": ["opencode", "opencode-plugin", "psychoscript", "subagents", "lanes"],
-    "files": ["plugin.toml", "init.js", "README.md", "SPEC.md", "CHANGELOG.md", "LICENSE"],
-    "exports": {"./gui-experimental": "./plugin.toml"},
-    "publishConfig": {"access": "public"},
-}
-pathlib.Path(stage, "package.json").write_text(json.dumps(manifest, indent=2) + "\n")
-PY
+mkdir -p "$stage/plugin"
+cp package.json README.md SPEC.md CHANGELOG.md LICENSE "$stage/"
+cp plugin/plugin.toml plugin/init.js "$stage/plugin/"
 
 printf 'staged opencode-agent-lanes@%s in %s\n' "$version" "$stage"
 if [ "$dry" -eq 1 ]; then

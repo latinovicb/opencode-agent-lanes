@@ -137,9 +137,20 @@ files). See [`setup/README.md`](setup/README.md).
 
 ## Install
 
-OpenCode plugins are Rune folders; there is no npm package or plugin registry.
-This build targets Rune plugin contract `1.15` (OpenCode stable `2.6.1` and
-newer; Psychoscript JS plugins).
+The runtime plugin is a Rune GUI plugin folder (`plugin/`, contract `1.15`;
+OpenCode stable `2.6.1`+; Psychoscript JS plugins) and is also published as npm
+`opencode-agent-lanes`. Install the runtime plugin from npm or GitHub:
+
+    opencode plugin add opencode-agent-lanes@latest
+    opencode plugin add github:latinovicb/opencode-agent-lanes
+
+Both commands install only the runtime plugin and add its spec to the global
+OpenCode configuration. They do not run `install.sh`, deploy the reference
+`AGENTS.md`, `opencode.jsonc` or `agents/*.md`, or install skills; deploy that
+reference harness explicitly with `./install.sh --setup` below (non-destructive
+skip-existing; `--force` backs up and replaces). `opencode plugin add` accepts
+npm and Git packages only, not local paths; for a local folder use
+`./install.sh --plugin` or the copy instructions below.
 
 From a clone:
 
@@ -231,6 +242,7 @@ when the panel has no history.
 ## Repository layout
 
 - `plugin/` — the runtime OpenCode stable plugin (Rune contract 1.15; `plugin.toml` + `init.js`).
+- `package.json` — npm package manifest (single source for publish metadata and version).
 - `SPEC.md` — the long-form lane model, lifecycle and cache economics.
 - `setup/opencode/` — optional reference harness configuration.
 - `install.sh` — `--plugin`, `--setup` or `--all` entrypoint.
@@ -242,15 +254,17 @@ The Rune plugin is its folder. Publish this repository or a release archive and
 point users at the install steps above. Keep `plugin/` (`plugin.toml` +
 `*.js`), `SPEC.md` and `README.md` together.
 
-The runtime plugin is also mirrored to npm as `opencode-agent-lanes`. It is a
-distribution mirror, not an `opencode plugin add` package:
+The runtime plugin is also published to npm as `opencode-agent-lanes`, so the
+repository can be installed with `opencode plugin add` from npm or GitHub. The
+root `package.json` is the single package manifest source; keep its `version`
+in sync with `plugin/plugin.toml`.
 
     ./scripts/publish-plugin.sh --dry-run   # show the tarball
     ./scripts/publish-plugin.sh             # npm publish
 
-The script stages `plugin/init.js`, `plugin/plugin.toml`, `README.md`,
-`SPEC.md`, `CHANGELOG.md` and `LICENSE`, generates the package manifest from
-the plugin version, and publishes with `--access public`.
+The script stages `package.json`, `README.md`, `SPEC.md`, `CHANGELOG.md`,
+`LICENSE` and the `plugin/` layout (`plugin/plugin.toml`, `plugin/init.js`),
+then publishes with `--access public`.
 
 ## License
 
