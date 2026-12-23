@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.5 - 2026-12-23
+
+- Require re-checking the existing lanes inventory before every `subagent` call;
+  reuse an existing role lane by `sessionID` instead of spawning a duplicate.
+
 ## 0.5.4 - 2026-12-23
 
 - Expand the injected lane policy with the parallelism ladder, delegate/stay-inline
