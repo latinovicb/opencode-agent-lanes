@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.4 - 2026-12-23
+
+- Expand the injected lane policy with the parallelism ladder, delegate/stay-inline
+  rules, role routing, autonomous lane use, verification guidance and
+  anti-patterns; no file/config writes, the policy stays injected at runtime.
+
 ## 0.5.3 - 2026-12-23
 
 - Clarify in the injected lane policy that it comes from the plugin on every

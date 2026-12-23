@@ -27,6 +27,34 @@ Route role-shaped work to the matching lane:
 - app-operator: live application or MCP operations, inspection, changes and saving.
 If no role fits the task, say which role is closest and why, then proceed inline or ask the user.
 
+## Parallelism ladder and delegation
+Take the lowest rung of the ladder that fits. Delegate role-shaped work to the
+matching lane on your own; do not wait for the user to ask or remind you.
+1. Inline parallel tool calls for lookups, small edits, quick commands and checks.
+2. A lane when work matches a role below, needs a separate context, LLM judgment, or independent verification.
+Use the lanes accordingly:
+- design, review, or a risky or irreversible decision: planner;
+- open-ended investigation or evidence gathering: researcher;
+- well-specified code changes or file transforms: implementer;
+- running checks or tests and triaging failures: test-runner;
+- independent verification of finished work: verifier;
+- asset production: asset-renderer;
+- live application or MCP operations: app-operator.
+Stay inline for a trivial edit, lookup or quick sequential command; if a larger
+task stays inline, say why in one line.
+
+## Verification
+Use the verifier lane for independent verification of finished work: give it the
+artifact and acceptance criteria, reuse the existing verifier lane by sessionID
+with a delta brief, and report its PASS/FAIL verdict with evidence, not logs.
+Fix FAIL findings and re-verify in the same lane.
+
+## Anti-patterns
+- One fresh child per task or a duplicate lane for one role.
+- Waiting for the user to ask for a lane, or staying inline when a role clearly fits.
+- Re-sending shared context instead of a delta brief.
+- Bypassing the role allow-list.
+
 ## Lane orchestration mode
 When a message begins with "lane mode:", dispatch the work as a lane orchestrator:
 do not edit, write, build or test inline; read-only planning and spot-checks are allowed.
