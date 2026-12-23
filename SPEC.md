@@ -139,8 +139,9 @@ read.
 - Side effects: no spawn, interrupt or delete; no shell or network use. The 0.5.2 server
   part may rewrite an exact historical reference `opencode.jsonc` on load to remove the
   legacy global `subagent` deny, keeping a `.bak.<timestamp>` copy; customized config is
-  never changed. Other setup effects are in-memory role registration and context policy
-  injection.
+  never changed. Other setup effects are in-memory role registration, context policy
+  injection, and repair of a truncated/placeholder `sessionID` on native `subagent` calls
+  when exactly one direct child lane matches the requested role (0.5.6).
   Writes are `POST /api/session/<lane>/model` on model Apply,
   `POST /api/session/<lane>/compact` on Compact or Compact all, and one queued
   `POST /api/session/<routed>/synthetic` reminder (`resume: false`) when the

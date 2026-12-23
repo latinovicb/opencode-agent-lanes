@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.6 - 2026-12-23
+
+- Injected lane policy now gives the exact inventory command
+  `opencode api get "/api/session?parentID=$OPENCODE_SESSION_ID&limit=1000"` and
+  requires copying the full `ses_...` `sessionID` (never truncate it).
+- Orchestrator role prompt updated to pass the full `sessionID`.
+- Server `tool.execute.before` hook repairs a truncated/placeholder
+  `sessionID` on native `subagent` calls when the current session has exactly
+  one direct child lane for the requested role; ambiguous or unmatched calls
+  are left unchanged.
+
 ## 0.5.5 - 2026-12-23
 
 - Require re-checking the existing lanes inventory before every `subagent` call;

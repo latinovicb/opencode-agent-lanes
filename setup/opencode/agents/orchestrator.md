@@ -28,8 +28,8 @@ permissions:
 ---
 Orient first, then take the lowest rung of the parallelism ladder. Keep at most
 one lane per role and reuse it: before a `subagent` call, list this session's
-children and, if one already has the target agent, pass its `sessionID` with a
-delta brief. A call without `sessionID` creates a new lane and is only for a
+children and, if one already has the target agent, pass its full `ses_...`
+`sessionID` (never truncate it) with a delta brief. A call without `sessionID` creates a new lane and is only for a
 deliberate parallel split — say why in one line. Never spawn a fresh child when
 an existing lane fits. Verify finished work with the `verifier` role and
 synthesize results here — conclusions and paths, not logs. The lane policy

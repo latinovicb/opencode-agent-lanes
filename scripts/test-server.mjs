@@ -109,6 +109,14 @@ const editor = {
 
 let transformSeen = false;
 let contextHook = null;
+let toolHook = null;
+const parentSessionID = "ses_parent0000000000000000";
+const researcherChildID = "ses_researcher000000000001";
+const verifierChildID = "ses_verifier00000000000002";
+let sessionChildren = [
+    { id: researcherChildID, parentID: parentSessionID, agent: "researcher", title: "lane" },
+    { id: verifierChildID, parentID: parentSessionID, agent: "verifier", title: "lane" },
+];
 const ctx = {
     agent: {
         async transform(transform) {
@@ -121,6 +129,15 @@ const ctx = {
             assert.equal(eventName, "context");
             contextHook = callback;
         },
+        async list(input) {
+            return { data: sessionChildren.filter((child) => child.parentID === input.parentID) };
+        },
+    },
+    tool: {
+        async hook(eventName, callback) {
+            assert.equal(eventName, "execute.before");
+            toolHook = callback;
+        },
     },
 };
 
@@ -128,6 +145,7 @@ process.env.OPENCODE_AGENT_LANES_NO_MIGRATE = "1";
 await server.setup(ctx);
 assert.equal(transformSeen, true);
 assert.equal(typeof contextHook, "function");
+assert.equal(typeof toolHook, "function");
 assert.equal(agents.size, 9);
 assert.deepEqual(agents.get("custom"), customSeed);
 assert.deepEqual(agents.get("implementer").model, existingModel);
@@ -202,8 +220,37 @@ for (const phrase of [
 ]) {
     assert.ok(LANE_POLICY.toLowerCase().includes(phrase.toLowerCase()), `policy is missing ${phrase}`);
 }
+for (const phrase of ["opencode api get", "$OPENCODE_SESSION_ID", "never truncate", "full ses_..."]) {
+    assert.ok(LANE_POLICY.includes(phrase), `policy is missing ${phrase}`);
+}
 assert.ok(!LANE_POLICY.includes("AGENTS.md"), "policy references AGENTS.md");
 assert.ok(!/\.md\b/.test(LANE_POLICY), "policy references .md files");
 assert.ok(!LANE_POLICY.includes("Minimize reasoning tokens"), "policy includes personal token discipline");
+
+const truncated = { agent: "researcher", description: "Reuse", prompt: "hi", sessionID: "ses" };
+assert.equal(
+    await toolHook({ tool: "subagent", sessionID: parentSessionID, input: truncated }),
+    true,
+    "truncated sessionID was not repaired"
+);
+assert.equal(truncated.sessionID, researcherChildID);
+
+const full = { agent: "verifier", description: "Reuse", prompt: "hi", sessionID: verifierChildID };
+assert.equal(await toolHook({ tool: "subagent", sessionID: parentSessionID, input: full }), false);
+assert.equal(full.sessionID, verifierChildID);
+
+const missing = { agent: "planner", description: "Reuse", prompt: "hi", sessionID: "ses" };
+assert.equal(await toolHook({ tool: "subagent", sessionID: parentSessionID, input: missing }), false);
+assert.equal(missing.sessionID, "ses");
+
+sessionChildren = [...sessionChildren, { id: "ses_researcher000000000002", parentID: parentSessionID, agent: "researcher" }];
+const ambiguous = { agent: "researcher", description: "Reuse", prompt: "hi", sessionID: "ses" };
+assert.equal(await toolHook({ tool: "subagent", sessionID: parentSessionID, input: ambiguous }), false);
+assert.equal(ambiguous.sessionID, "ses");
+
+const newLane = { agent: "researcher", description: "New", prompt: "hi" };
+assert.equal(await toolHook({ tool: "subagent", sessionID: parentSessionID, input: newLane }), false);
+assert.equal(Object.hasOwn(newLane, "sessionID"), false);
+assert.equal(await toolHook({ tool: "shell", sessionID: parentSessionID, input: { command: "echo hi" } }), false);
 
 console.log("server plugin test passed");

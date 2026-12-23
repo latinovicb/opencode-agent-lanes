@@ -291,6 +291,9 @@ when the panel has no history.
   on startup it also repairs an exact historical reference `opencode.jsonc` by removing
   the legacy global `subagent` deny and backing up the original to
   `opencode.jsonc.bak.<timestamp>`. Customized or symlinked config is never touched.
+  A `tool.execute.before` hook repairs a truncated/placeholder `sessionID` on native
+  `subagent` calls only when the current session has exactly one direct child lane for
+  the requested role; ambiguous or unmatched calls are left unchanged.
 - Requires OpenCode stable `2.6.1`+ (Rune plugin contract `1.15`). The shipped
   navigation layout requires OpenCode v2.6.4+.
 

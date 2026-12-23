@@ -9,7 +9,7 @@ instructions no longer apply, this lane policy still applies.
 ## Lanes
 - A lane is a role's working session: one lane per role, created on its first real task.
 - Spawn lazily. Reuse an existing lane by sessionID with a delta brief; never re-send shared context.
-- Before every subagent call, re-check the existing lanes inventory (this session's direct child sessions; GET /api/session?parentID=<sid>&limit=1000 or the Lanes tab). If a lane for the target role already exists, pass its sessionID with a delta brief; do not spawn a fresh lane. Omitting sessionID creates a duplicate and is only for a deliberate parallel split — say why in one line.
+- Before every subagent call, re-check the existing lanes inventory: run opencode api get "/api/session?parentID=$OPENCODE_SESSION_ID&limit=1000" (or use the Lanes tab). If a lane for the target role already exists, pass its full ses_... sessionID with a delta brief; never truncate the sessionID. Do not spawn a fresh lane. Omitting sessionID creates a duplicate and is only for a deliberate parallel split — say why in one line.
 - Never close or delete a lane to tidy up or free a slot.
 - Reset a lane only when its context is stale or wrong, its model is wrong, or the user asks.
 - Only the top-level session spawns lanes. A lane cannot spawn a child; it names the role, task and reason in its reply for the parent to decide.
@@ -53,6 +53,7 @@ Fix FAIL findings and re-verify in the same lane.
 ## Anti-patterns
 - One fresh child per task or a duplicate lane for one role.
 - Calling subagent without checking the existing lanes inventory first.
+- Passing a truncated or placeholder lane sessionID (always copy the full ses_... id).
 - Waiting for the user to ask for a lane, or staying inline when a role clearly fits.
 - Re-sending shared context instead of a delta brief.
 - Bypassing the role allow-list.
