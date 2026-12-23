@@ -124,6 +124,7 @@ const ctx = {
     },
 };
 
+process.env.OPENCODE_AGENT_LANES_NO_MIGRATE = "1";
 await server.setup(ctx);
 assert.equal(transformSeen, true);
 assert.equal(typeof contextHook, "function");

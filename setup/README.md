@@ -45,13 +45,15 @@ Existing installs from older versions may carry reference `AGENTS.md` /
 `agents/*.md` copies, an `opencode.jsonc` with a legacy global `subagent: *`
 deny, or old Rune plugin symlinks. Those copies override the plugin's runtime
 role prompts and models; the global deny overrides the orchestrator's role
-allow-list and hides the `subagent` tool. `opencode plugin update` does not
-remove them. From a clone, run `./scripts/migrate-legacy.sh --dry-run` then
+allow-list and hides the `subagent` tool. From 0.5.2 the plugin server part
+automatically repairs an exact historical reference `opencode.jsonc` on load
+(removes the deny, keeps `.bak.<timestamp>`); customized config is untouched.
+For the other legacy copies, `opencode plugin update` does not remove them:
+from a clone, run `./scripts/migrate-legacy.sh --dry-run` then
 `./install.sh --migrate-legacy` to archive only exact legacy reference copies
-(including the old `opencode.jsonc`) and old plugin symlinks under
-`~/.config/opencode/legacy/<timestamp>/`; custom or differing files and extra
-agents are kept. Restart or reload OpenCode after migration. The migration
-script is clone-only (not in npm).
+and old plugin symlinks under `~/.config/opencode/legacy/<timestamp>/`; custom or
+differing files and extra agents are kept. Restart or reload OpenCode after
+migration. The migration script is clone-only (not in npm).
 
 ## Verify
 

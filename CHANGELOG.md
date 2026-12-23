@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.2 - 2026-12-23
+
+- Server plugin startup now automatically repairs an exact historical reference
+  `opencode.jsonc`: removes the legacy global `subagent: *` deny that overrode
+  the orchestrator's role allow-list and backs up the original to
+  `opencode.jsonc.bak.<timestamp>`. Only files matching known shipped SHA-256
+  hashes are changed; customized or symlinked config is untouched.
+- This makes plugin upgrades repair the existing-session subagent blocker on
+  next config reload without a manual config edit or new session.
+
 ## 0.5.1 - 2026-12-23
 
 - Remove the global `subagent: *` deny from the optional reference

@@ -115,8 +115,11 @@ read.
   lane's session model switch. Undo discards pending selections, or restores
   the previous/role-default model.
 - **Lane spec** tab / /lane-spec: this contract and the plugin role cast.
-- Side effects: no spawn, interrupt or delete; no config or file writes. The
-  server part registers the role agents and injects the lane policy in memory.
+- Side effects: no spawn, interrupt or delete; no shell or network use. The 0.5.2 server
+  part may rewrite an exact historical reference `opencode.jsonc` on load to remove the
+  legacy global `subagent` deny, keeping a `.bak.<timestamp>` copy; customized config is
+  never changed. Other setup effects are in-memory role registration and context policy
+  injection.
   Writes are `POST /api/session/<lane>/model` on model Apply,
   `POST /api/session/<lane>/compact` on Compact or Compact all, and one queued
   `POST /api/session/<routed>/synthetic` reminder (`resume: false`) when the

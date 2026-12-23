@@ -27,8 +27,8 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 
-for file in package.json plugin/init.js plugin/plugin.toml plugin/server.mjs plugin/lane-policy.mjs \
-    plugin/lane-agents.mjs README.md SPEC.md CHANGELOG.md LICENSE; do
+for file in package.json plugin/init.js plugin/plugin.toml plugin/server.mjs plugin/legacy-config.mjs \
+    plugin/lane-policy.mjs plugin/lane-agents.mjs README.md SPEC.md CHANGELOG.md LICENSE; do
     [ -f "$file" ] || { printf 'publish-plugin: missing %s\n' "$file" >&2; exit 1; }
 done
 
@@ -88,7 +88,7 @@ trap 'rm -rf "$stage"' EXIT
 
 mkdir -p "$stage/plugin"
 cp package.json README.md SPEC.md CHANGELOG.md LICENSE "$stage/"
-cp plugin/plugin.toml plugin/init.js plugin/server.mjs plugin/lane-policy.mjs plugin/lane-agents.mjs "$stage/plugin/"
+cp plugin/plugin.toml plugin/init.js plugin/server.mjs plugin/legacy-config.mjs plugin/lane-policy.mjs plugin/lane-agents.mjs "$stage/plugin/"
 
 printf 'staged opencode-agent-lanes@%s in %s\n' "$version" "$stage"
 if [ "$dry" -eq 1 ]; then

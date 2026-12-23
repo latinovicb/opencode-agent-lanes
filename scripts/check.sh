@@ -15,13 +15,16 @@ pass() {
 }
 
 command -v node >/dev/null 2>&1 || fail "node is required"
-for script in plugin/init.js plugin/server.mjs plugin/lane-policy.mjs plugin/lane-agents.mjs; do
+for script in plugin/init.js plugin/server.mjs plugin/lane-policy.mjs plugin/lane-agents.mjs plugin/legacy-config.mjs; do
     node --check "$script" || fail "$script has a syntax error"
 done
 pass "plugin syntax"
 
 node scripts/test-server.mjs || fail "server plugin test"
 pass "server plugin test"
+
+node scripts/test-legacy-config.mjs || fail "legacy config repair test"
+pass "legacy config repair test"
 
 for script in install.sh setup/opencode/install.sh setup/opencode/verify-config.sh scripts/check.sh scripts/publish-plugin.sh scripts/migrate-legacy.sh; do
     bash -n "$script" || fail "$script has a syntax error"
@@ -92,6 +95,7 @@ for required_file in (
     "plugin/plugin.toml",
     "plugin/init.js",
     "plugin/server.mjs",
+    "plugin/legacy-config.mjs",
     "plugin/lane-policy.mjs",
     "plugin/lane-agents.mjs",
     "README.md",

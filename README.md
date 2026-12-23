@@ -215,22 +215,29 @@ Linux follows XDG and the stable channel uses `rune-opencode.stable`.
 
 ## Upgrading old installs
 
+From v0.5.2 the server part automatically repairs an exact historical reference
+`opencode.jsonc` on load: it removes the legacy global `subagent: *` deny and keeps a
+timestamped `.bak` copy. Customized config is untouched, and the fix applies to existing
+clones as well as plugin-add installs; existing sessions pick up the restored `subagent`
+tool on the next config reload/prompt.
+
 From v0.5.0 the plugin runtime registers the role agents and injects the lane
 policy, so `opencode plugin add` users have no external role or policy files to
 clean up. Older clone installs (`install.sh --setup` or `--all`) may have copied
-`~/.config/opencode/AGENTS.md`, `agents/*.md` and an `opencode.jsonc` with a
-legacy global `subagent: * deny`; those copies override the plugin's role
-prompts/models, and the global deny overrides the orchestrator's role allow-list
-so the `subagent` tool disappears. The clone-only migration script archives only
-exact legacy reference copies and old plugin symlinks:
+`~/.config/opencode/AGENTS.md` and `agents/*.md` and left old Rune plugin
+symlinks; those copies override the plugin's role prompts/models. The
+clone-only migration script archives only exact legacy reference copies and old
+plugin symlinks:
 
     ./scripts/migrate-legacy.sh --dry-run   # show what would move
     ./install.sh --migrate-legacy           # archive legacy items
 
 Items move to `~/.config/opencode/legacy/<timestamp>/` preserving relative
-paths; custom or differing files, extra agents and config are kept.
-`opencode plugin update` does not do this cleanup. Restart or reload OpenCode
-after migration. The migration script is not included in the npm package.
+paths; custom or differing files, extra agents and already-repaired config are kept.
+`opencode plugin update` updates package/config entries but does not archive legacy
+agent files; the 0.5.2 plugin repairs the legacy reference `opencode.jsonc` deny itself.
+Restart or reload OpenCode after migration. The migration script is not included in the
+npm package.
 
 ## Checks
 
@@ -272,17 +279,19 @@ when the panel has no history.
 - Cache hit rate: `cache.read / (input + cache.read)` from each session's
   aggregate token totals; shown as `—` when no tokens are recorded.
 - No clipboard use; clicking a lane opens its session tab.
-- No file or config writes, no shell commands, no external network access. The
-  server part registers role agents and injects the lane policy in memory at
-  startup.
+- No shell commands, no external network access, no session spawn/interrupt/delete. The
+  server part registers role agents and injects the lane policy in memory at startup;
+  on startup it also repairs an exact historical reference `opencode.jsonc` by removing
+  the legacy global `subagent` deny and backing up the original to
+  `opencode.jsonc.bak.<timestamp>`. Customized or symlinked config is never touched.
 - Requires OpenCode stable `2.6.1`+ (Rune plugin contract `1.15`). The shipped
   navigation layout requires OpenCode v2.6.4+.
 
 ## Repository layout
 
 - `plugin/` — runtime OpenCode plugin: GUI (`plugin.toml`, `init.js`), server
-  (`server.mjs`), policy (`lane-policy.mjs`) and role agents
-  (`lane-agents.mjs`).
+  (`server.mjs`), legacy-config repair (`legacy-config.mjs`), policy
+  (`lane-policy.mjs`) and role agents (`lane-agents.mjs`).
 - `package.json` — npm package manifest (single source for publish metadata and version).
 - `SPEC.md` — the long-form lane model, lifecycle and cache economics.
 - `setup/opencode/` — optional reference harness configuration.
@@ -308,8 +317,8 @@ in sync with `plugin/plugin.toml`.
 
 The script stages `package.json`, `README.md`, `SPEC.md`, `CHANGELOG.md`,
 `LICENSE` and the `plugin/` layout (`plugin/plugin.toml`, `plugin/init.js`,
-`plugin/server.mjs`, `plugin/lane-policy.mjs`, `plugin/lane-agents.mjs`), then
-publishes with `--access public`.
+`plugin/server.mjs`, `plugin/legacy-config.mjs`, `plugin/lane-policy.mjs`,
+`plugin/lane-agents.mjs`), then publishes with `--access public`.
 
 ## License
 
