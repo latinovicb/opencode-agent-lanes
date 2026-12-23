@@ -115,6 +115,12 @@ setup pins `opencode-go/deepseek-v4.1-flash#max` in its reference copies.
 The orchestrator is also registered as a primary role and inherits the
 session/default model.
 
+The **Lane spec** tab shows this cast and a **Change a role** section with a
+predefined prompt and copy button: it tells your own agent to set
+`agents.<role>.model` in `~/.config/opencode/opencode.jsonc`, reload, and
+confirm via `/api/agent`. Changing a role's prompt, permissions or name means
+editing `plugin/lane-agents.mjs` in a checkout and reinstalling the plugin.
+
 This cast is a **reference example, not a whitelist**. The Lanes tab reads each
 session's actual `agent` and `model` fields, so custom role agents appear
 automatically. The Lane spec tab keeps showing the shipped catalog above.
@@ -278,7 +284,8 @@ when the panel has no history.
   routed session's model changes.
 - Cache hit rate: `cache.read / (input + cache.read)` from each session's
   aggregate token totals; shown as `—` when no tokens are recorded.
-- No clipboard use; clicking a lane opens its session tab.
+- Clipboard is used only by **Copy role prompt** in the Lane spec tab; clicking
+  a lane opens its session tab.
 - No shell commands, no external network access, no session spawn/interrupt/delete. The
   server part registers role agents and injects the lane policy in memory at startup;
   on startup it also repairs an exact historical reference `opencode.jsonc` by removing

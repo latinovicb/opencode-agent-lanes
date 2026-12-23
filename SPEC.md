@@ -34,6 +34,27 @@ agent override or the optional reference setup can pin a model such as
 Keep at most one lane per role. A second same-role lane is a deliberate
 parallel split, not the default.
 
+### Changing a role
+
+Role models can be overridden in `~/.config/opencode/opencode.jsonc` under
+`agents.<role>.model`; the plugin registers each role's prompt, mode and
+permissions in `plugin/lane-agents.mjs` and omits role models so they inherit
+the session/default model. Paste this prompt to your own agent for a model or
+effort change:
+
+```text
+Update an OpenCode Agent Lanes role agent.
+Role: <role> (one of orchestrator, planner, verifier, researcher, implementer, test-runner, asset-renderer, app-operator)
+New model and effort: <provider/model#variant>
+Edit ~/.config/opencode/opencode.jsonc and set agents.<role>.model under the existing "agents" object; keep everything else unchanged.
+Then run `opencode reload` and confirm `opencode api get /api/agent` shows the new model for <role>.
+```
+
+The Lane spec tab shows the same prompt with a **Copy role prompt** button.
+For a live lane without changing defaults, use the Lane models tab. Changing a
+role's prompt, permissions or name means editing `plugin/lane-agents.mjs` in a
+checkout and reinstalling the plugin.
+
 ## 3. Lifecycle
 
 1. **Cast lazily.** Start a lane on its first real task.

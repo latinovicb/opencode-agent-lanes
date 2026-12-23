@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.3 - 2026-12-23
+
+- Clarify in the injected lane policy that it comes from the plugin on every
+  request and stays in force even when another instruction source changes or
+  stops applying.
+- Add a **Change a role** section to the Lane spec tab: explains role model
+  overrides in `opencode.jsonc` and shows a predefined prompt with a **Copy
+  role prompt** button for editing `agents.<role>.model` with the user's own
+  agent; README and SPEC document it.
+
 ## 0.5.2 - 2026-12-23
 
 - Server plugin startup now automatically repairs an exact historical reference

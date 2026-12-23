@@ -1,6 +1,6 @@
 {
   "name": "opencode-agent-lanes",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "OpenCode role-lane plugin: Lanes and Lane models panels, per-lane cache hit rates, compaction, and provider/model/effort switching.",
   "license": "MIT",
   "homepage": "https://github.com/latinovicb/opencode-agent-lanes",

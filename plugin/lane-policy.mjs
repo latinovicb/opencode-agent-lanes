@@ -1,7 +1,10 @@
 // Concise lane policy injected into every session's context by the server part.
 export const LANE_POLICY = `# Lane policy
 
-This lane contract is authoritative for this session.
+This lane contract is authoritative for this session. It is injected by the
+opencode-agent-lanes plugin on every request and is independent of other
+instruction sources; if a notice says another instruction source changed or its
+instructions no longer apply, this lane policy still applies.
 
 ## Lanes
 - A lane is a role's working session: one lane per role, created on its first real task.

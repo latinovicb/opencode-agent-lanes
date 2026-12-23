@@ -32,6 +32,14 @@ const ROLES = [
     "app-operator — live app/MCP operation, inspection and saving",
 ];
 
+const ROLE_PROMPT = [
+    "Update an OpenCode Agent Lanes role agent.",
+    "Role: <role> (one of orchestrator, planner, verifier, researcher, implementer, test-runner, asset-renderer, app-operator)",
+    "New model and effort: <provider/model#variant>",
+    'Edit ~/.config/opencode/opencode.jsonc and set agents.<role>.model under the existing "agents" object; keep everything else unchanged.',
+    "Then run `opencode reload` and confirm `opencode api get /api/agent` shows the new model for <role>.",
+].join("\n");
+
 const LANE_COLORS = {
     planner: "#4F8EF7",
     verifier: "#9A6CE0",
@@ -125,6 +133,7 @@ function laneColor(agent) {
 module.exports = plugin.defineWindow((ctx) => {
     const Sessions = ctx.GetService("Sessions");
     const Server = ctx.GetService("Server");
+    const System = ctx.GetService("System");
     const Tabs = ctx.GetService("Tabs");
     const Layout = ctx.GetService("Layout");
     const Toast = ctx.GetService("Toast");
@@ -1035,6 +1044,30 @@ module.exports = plugin.defineWindow((ctx) => {
             for (const line of ROLES) {
                 lines.push(ui.text(`• ${line}`, { size: 12, color: "text-weak", py: 2 }));
             }
+            lines.push(ui.text("Change a role", { size: 13, color: "text-strong", py: 6 }));
+            lines.push(
+                ui.text(
+                    "Roles are registered by the plugin's server part; models inherit the session/default model. Set a role's model in ~/.config/opencode/opencode.jsonc under agents.<role>.model, or paste the prompt below to your own agent. For a live lane without changing defaults, use the Lane models tab. Changing a role's prompt, permissions or name means editing plugin/lane-agents.mjs in a checkout and reinstalling the plugin.",
+                    { size: 11, color: "text-weak", py: 2 }
+                )
+            );
+            lines.push(ui.text("Prompt to paste to your agent:", { size: 11, color: "text-faint", py: 4 }));
+            for (const line of ROLE_PROMPT.split("\n")) {
+                lines.push(ui.text(line, { size: 11, color: "text-weak", py: 1 }));
+            }
+            lines.push(
+                ui.row({ w: "full", gap: 8, align: "center", py: 4 }, [
+                    ui.button({
+                        key: "copy-role-prompt",
+                        text: "Copy role prompt",
+                        help: "Copy the role-change prompt to the clipboard",
+                        onPress: view.Handler(() => {
+                            System.CopyText(ROLE_PROMPT);
+                            Toast.Success("Role prompt copied", "Paste it to your agent and fill in <role>.");
+                        }),
+                    }),
+                ])
+            );
             return ui.col({ w: "full", h: "full", scrollY: true, pad: 16, gap: 8, fill: "bg-base" }, [
                 ui.text("Reusable context per lane", { size: 14, color: "text-strong" }),
                 ui.text("Shipped as SPEC.md with this plugin.", { size: 11, color: "text-faint" }),
