@@ -536,6 +536,22 @@ grep -Fq "no legacy reference setup files or plugin symlinks found" "$migrate_tm
     || fail "migrate-legacy second run did not report nothing found"
 legacy_count=$(find "$migrate_config/legacy" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')
 [ "$legacy_count" -eq 1 ] || fail "migrate-legacy second run created $legacy_count archive dirs"
+legacy_cfg_home="$migrate_tmp/legacycfg"
+mkdir -p "$legacy_cfg_home"
+cp "$repo/scripts/fixtures/legacy-opencode.jsonc" "$legacy_cfg_home/opencode.jsonc"
+OPENCODE_CONFIG_HOME="$legacy_cfg_home" \
+    XDG_DATA_HOME="$migrate_data" \
+    RUNE_STABLE_DATA_HOME="$migrate_data/rune-opencode.stable" \
+    "$repo/scripts/migrate-legacy.sh" >"$migrate_tmp/legacycfg.out" \
+    || fail "migrate-legacy legacy opencode.jsonc"
+[ ! -e "$legacy_cfg_home/opencode.jsonc" ] \
+    || fail "migrate-legacy did not move legacy reference opencode.jsonc"
+cfg_archive=$(find "$legacy_cfg_home/legacy" -mindepth 1 -maxdepth 1 -type d -print -quit)
+[ -n "$cfg_archive" ] || fail "migrate-legacy legacy opencode.jsonc created no archive"
+cmp -s "$repo/scripts/fixtures/legacy-opencode.jsonc" "$cfg_archive/opencode.jsonc" \
+    || fail "migrate-legacy legacy opencode.jsonc archive is wrong"
+grep -Fq "archived $legacy_cfg_home/opencode.jsonc -> $cfg_archive/opencode.jsonc" \
+    "$migrate_tmp/legacycfg.out" || fail "migrate-legacy did not report legacy opencode.jsonc"
 top_config="$migrate_tmp/top/opencode"
 mkdir -p "$top_config"
 cp "$repo/setup/opencode/AGENTS.md" "$top_config/AGENTS.md"

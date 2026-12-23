@@ -126,8 +126,9 @@ add` already supplies the runtime role agents and lane policy; these files are
 not required for lanes:
 
 - `AGENTS.md` — optional reference copy of the delegation and lane policy.
-- `opencode.jsonc` — optional orchestrator default, delegation depth 1, role
-  allow-list.
+- `opencode.jsonc` — optional orchestrator default, delegation depth 1 and
+  built-in hints (no global `subagent` deny; role agents enforce their own
+  spawn restrictions).
 - `agents/*.md` — optional reference copies of the orchestrator and seven roles.
 - `rune-settings.json` / `apply-rune-settings.py` — OpenCode stable
   v2.6.4 New navigation layout: Sidebar mode, Manual sort, open tabs grouped
@@ -217,16 +218,17 @@ Linux follows XDG and the stable channel uses `rune-opencode.stable`.
 From v0.5.0 the plugin runtime registers the role agents and injects the lane
 policy, so `opencode plugin add` users have no external role or policy files to
 clean up. Older clone installs (`install.sh --setup` or `--all`) may have copied
-`~/.config/opencode/AGENTS.md` and `agents/*.md` and left old Rune plugin
-symlinks; those copies override the plugin's role prompts/models. The
-clone-only migration script archives only exact legacy reference copies and old
-plugin symlinks:
+`~/.config/opencode/AGENTS.md`, `agents/*.md` and an `opencode.jsonc` with a
+legacy global `subagent: * deny`; those copies override the plugin's role
+prompts/models, and the global deny overrides the orchestrator's role allow-list
+so the `subagent` tool disappears. The clone-only migration script archives only
+exact legacy reference copies and old plugin symlinks:
 
     ./scripts/migrate-legacy.sh --dry-run   # show what would move
     ./install.sh --migrate-legacy           # archive legacy items
 
 Items move to `~/.config/opencode/legacy/<timestamp>/` preserving relative
-paths; custom or differing files, extra agents and `opencode.jsonc` are kept.
+paths; custom or differing files, extra agents and config are kept.
 `opencode plugin update` does not do this cleanup. Restart or reload OpenCode
 after migration. The migration script is not included in the npm package.
 

@@ -4,7 +4,8 @@ These are the applied OpenCode lane files that the dashboard describes:
 
 - `opencode/AGENTS.md` — the execution/delegation policy and lane invariant.
 - `opencode/opencode.jsonc` — default `orchestrator`, `experimental.subagent_depth: 1`,
-  global `subagent` deny, hidden `general`/`explore`, and the `build` model override.
+  hidden `general`/`explore`, and the `build` model override. No global `subagent`
+  deny: role agents deny spawning themselves and the orchestrator allows its roles.
 - `opencode/agents/*.md` — orchestrator plus the seven role agents.
 - `opencode/rune-settings.json` and `apply-rune-settings.py` — the OpenCode
   stable v2.6.4 New navigation layout: Sidebar mode, Manual sort, open tabs
@@ -41,13 +42,16 @@ Merge `opencode.jsonc` with any existing machine-local config; the MCP settings
 in `~/.config/opencode/opencode.json` are a separate document.
 
 Existing installs from older versions may carry reference `AGENTS.md` /
-`agents/*.md` copies or old Rune plugin symlinks; those copies override the
-plugin's runtime role prompts and models, and `opencode plugin update` does not
+`agents/*.md` copies, an `opencode.jsonc` with a legacy global `subagent: *`
+deny, or old Rune plugin symlinks. Those copies override the plugin's runtime
+role prompts and models; the global deny overrides the orchestrator's role
+allow-list and hides the `subagent` tool. `opencode plugin update` does not
 remove them. From a clone, run `./scripts/migrate-legacy.sh --dry-run` then
 `./install.sh --migrate-legacy` to archive only exact legacy reference copies
-and old plugin symlinks under `~/.config/opencode/legacy/<timestamp>/`; custom
-files, extra agents and `opencode.jsonc` are kept. Restart or reload OpenCode
-after migration. The migration script is clone-only (not in npm).
+(including the old `opencode.jsonc`) and old plugin symlinks under
+`~/.config/opencode/legacy/<timestamp>/`; custom or differing files and extra
+agents are kept. Restart or reload OpenCode after migration. The migration
+script is clone-only (not in npm).
 
 ## Verify
 

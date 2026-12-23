@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Archive legacy reference setup copies and old Rune plugin symlinks.
 #
-# Only exact historical reference AGENTS.md / agents/*.md copies and plugin
-# symlinks are moved; custom files, extra agents and opencode.jsonc stay put.
+# Only exact historical reference AGENTS.md / agents/*.md / opencode.jsonc
+# copies and plugin symlinks are moved; custom files and extra agents stay put.
 # Items go under $config_home/legacy/<timestamp>/ preserving relative paths.
 #
 # Usage: ./scripts/migrate-legacy.sh [--dry-run]
@@ -70,6 +70,16 @@ legacy_agent_file_hash() {
     esac
 }
 
+legacy_config_hash() {
+    case "$1" in
+        e89bcdf34f04445f18bfc058dacd43c289cfb68310d425c4e1f8e81cd7e404f4|\
+        0cb304ed8e9e404b6611e444a1cf5b9a8bd99fda722450678967ed4f3f50930b|\
+        6ba424ff493f37d6b78568ab11dcce5a839ba5fcb94f7aca8feaafdbbd67c5db)
+            return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 file_hash() {
     sha256sum -- "$1" | cut -d' ' -f1
 }
@@ -117,6 +127,14 @@ for name in orchestrator planner verifier researcher implementer test-runner ass
         fi
     fi
 done
+
+config_file="$config_home/opencode.jsonc"
+if [ -f "$config_file" ] && [ ! -L "$config_file" ]; then
+    hash=$(file_hash "$config_file")
+    if legacy_config_hash "$hash"; then
+        archive_item "$config_file" "opencode.jsonc"
+    fi
+fi
 
 archive_plugin_symlink() {
     local path=$1 channel=$2 raw resolved

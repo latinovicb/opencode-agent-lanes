@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.1 - 2026-12-23
+
+- Remove the global `subagent: *` deny from the optional reference
+  `opencode.jsonc` and verifier: OpenCode applies config-level permissions after
+  plugin transforms, so the legacy deny overrode the standalone orchestrator's
+  role allow-list and hid the `subagent` tool.
+- Extend `scripts/migrate-legacy.sh` to archive exact historical reference
+  `opencode.jsonc` copies (which carry that global deny) along with legacy
+  `AGENTS.md` / `agents/*.md` and old plugin symlinks; custom or differing
+  config, extra agents and user files stay untouched.
+
 ## 0.5.0 - 2026-12-23
 
 - Add a standalone server part (`plugin/server.mjs`) that registers the

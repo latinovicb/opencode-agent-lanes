@@ -95,9 +95,6 @@ if info.get("update") != "notify":
     sys.exit(f"update policy is {info.get('update')!r}, expected 'notify'")
 if info.get("experimental", {}).get("subagent_depth") != 1:
     sys.exit("experimental.subagent_depth must be 1")
-rule = {"action": "subagent", "resource": "*", "effect": "deny"}
-if rule not in info.get("permissions", []):
-    sys.exit("global subagent deny rule is missing")
 agents = info.get("agents", {})
 for builtin in ("general", "explore"):
     if agents.get(builtin, {}).get("hidden") is not True:

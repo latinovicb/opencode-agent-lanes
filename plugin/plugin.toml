@@ -1,6 +1,6 @@
 id = "opencode-agent-lanes"
 name = "OpenCode Agent Lanes"
-version = "0.5.0"
+version = "0.5.1"
 contract = "1.15"
 capabilities = ["server-write"]
 entry = "init.js"

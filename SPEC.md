@@ -69,7 +69,9 @@ parallel split, not the default.
   role, task and reason in its reply; the parent decides and spawns.
 - The plugin gives every role agent a `subagent: *` deny; the orchestrator has
   that deny before its allow-list for the seven roles. The optional reference
-  setup adds a global deny plus `experimental.subagent_depth: 1`.
+  setup adds `experimental.subagent_depth: 1` and must not add a global
+  `subagent` deny (config-level permissions apply after plugin transforms and
+  would override the orchestrator's role allow-list).
 
 ## 7. Context reuse and cache economics
 
